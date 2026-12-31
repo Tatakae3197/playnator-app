@@ -9,8 +9,17 @@ permissions: { contents: read }
 # Quem compila não baixa nada além de peças com impressão digital conferida; quem testa usa programas de terceiros, mas não
 # tem como mexer no instalador. A chave de assinatura não passa por aqui: ela nem existe no GitHub.
 jobs:
-  compilar:
+  # O caminho reserva do navegador: o mesmo túnel do app, montado do código, para rodar dentro da página.
+  ponte:
     if: ${{ !contains(github.event.head_commit.message, '[so compila]') && !contains(github.event.head_commit.message, '[so mac]') && !contains(github.event.head_commit.message, '[so linux]') && !contains(github.event.head_commit.message, '[so iphone]') && !contains(github.event.head_commit.message, '[so captura]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/ponte
+        with: { guardado: "${{ github.event_name != 'workflow_dispatch' }}" }
+  compilar:
+    needs: ponte
     runs-on: windows-latest
     timeout-minutes: 50
     outputs: { soma: "${{ steps.soma.outputs.soma }}" }
@@ -20,6 +29,8 @@ jobs:
       MPV_SHA256: b99e0d183024ae479d1b36a93fa262c0297dfb025b99715b98da377ffb6c2913
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: ponte, path: libs/ponte }
       - name: Baixar o libmpv na versão fixada
         shell: pwsh
         run: |

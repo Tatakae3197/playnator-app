@@ -30,7 +30,8 @@ if (Test-Path "$h\app.txt") {
     Copy-Item "$PSScriptRoot\..\tests\navegador.cjs" .
     # Um H.264 com som de 6 canais: o Chrome do servidor não abre HEVC, e assim o caminho sem conversão também é provado.
     & "$(Split-Path $App)\ferramentas\ffmpeg.exe" -v error -y -i $Filme -map 0:v:0 -map 0:a:0 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 48 -c:a copy "$w\Filme em H264.mkv"
-    foreach ($t in @(@('celular', 'CELULAR OK', ''), @('navegador', 'NAVEGADOR OK', "`"$w\Filme em H264.mkv`""))) {
+    foreach ($t in @(@('celular', 'CELULAR OK', ''), @('navegador', 'NAVEGADOR OK', "`"$w\Filme em H264.mkv`""), @('navegador', 'NAVEGADOR OK', "`"$w\Filme em H264.mkv`"", '1'))) {
+      $env:RESERVA = $t[3]; if ($t[3]) { Write-Host 'PELO CAMINHO RESERVA' }
       Copy-Item "$PSScriptRoot\..\tests\$($t[0]).cjs" .
       # A máquina do GitHub às vezes congela por segundos. Um defeito de verdade falha nas duas vezes.
       foreach ($vez in 1, 2) {

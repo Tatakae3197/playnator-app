@@ -51,7 +51,7 @@ O app mede a leitura do disco de cada filme. Em HD lento ou pendrive, ele lê ma
 - Um link que chega de fora só entra na sessão depois que você confirma.
 - Transmissão esquecida se encerra sozinha depois de 30 minutos sem ninguém assistindo.
 
-Para conferir que um instalador saiu mesmo deste código, com o [GitHub CLI](https://cli.github.com): `gh attestation verify Playnator-1.0.1-instalador.exe -R Tatakae3197/playnator-app`.
+Para conferir que um instalador saiu mesmo deste código, com o [GitHub CLI](https://cli.github.com): `gh attestation verify Playnator-1.0.2-instalador.exe -R Tatakae3197/playnator-app`.
 
 Achou uma falha? Veja [SECURITY.md](SECURITY.md).
 

@@ -59,15 +59,58 @@ const porque=()=>aperto==='placa'?'A placa de vídeo de '+ses.nome+' está no li
 const abertos=new Map();const dorme=x=>new Promise(r=>setTimeout(r,x));
 function falha(t,fim){dentro=tocando=false;$('med').hidden=true;fl?.parar();$('v').pause();if(document.fullscreenElement)document.exitFullscreen();$('tit').textContent=fim?'Fim da sessão':'Não deu para continuar';$('sub').textContent=t;$('sub').className=fim?'':'err';$('e').style.display='';$('j').classList.remove('v');for(const i of['ir','tes'])$(i).hidden=true;$('op').hidden=true}
 async function ligar(){
+ if(reserva)try{return await pelaReserva()}catch(e){console.log('reserva',e.message);reserva=false}
+ try{await direto()}catch(e){if(e.message==='sinal')throw e;console.log('direto',e.message);try{pc.close()}catch{}
+  if(!dentro)$('sub').textContent='A ligação direta não passou por esta internet. Tentando pelo caminho reserva.';await pelaReserva();reserva=true;novaVelocidade()}}
+async function direto(){
  pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]});dc=pc.createDataChannel('filme');rc=pc.createDataChannel('recados');dc.binaryType=rc.binaryType='arraybuffer';
  const chegou=e=>{const d=new DataView(e.data),id=d.getInt32(0,true),tipo=d.getUint8(4),p=abertos.get(id);if(!p)return;if(tipo===0)p.dado(new Uint8Array(e.data,5));else{abertos.delete(id);tipo===1?p.fim():p.erro(new Error('pedido'))}};
  rc.onmessage=chegou;dc.onmessage=e=>{visto+=e.data.byteLength;const t=performance.now();if(!vistoEm)setTimeout(contar,10);vistoEm=t;chegou(e)};
  // Diz a quem envia quanto chegou: é assim que ele acha a velocidade certa.
  const contar=()=>{const t=vistoEm;vistoEm=0;manda({visto,quando:t,ha:performance.now()-t})};
- const abriu=new Promise((ok,no)=>{let n=0;dc.onopen=rc.onopen=()=>++n===2&&ok();setTimeout(()=>no(new Error('tempo')),15000);const eu=pc;pc.onconnectionstatechange=()=>{if(eu.connectionState==='failed'){no(new Error('falhou'));if(pc===eu)caiu()}}});
+ const abriu=new Promise((ok,no)=>{let n=0;dc.onopen=rc.onopen=()=>++n===2&&ok();setTimeout(()=>no(new Error('tempo')),1e4);setTimeout(()=>n<2&&carregar().catch(()=>{}),2500);const eu=pc;pc.onconnectionstatechange=()=>{if(eu.connectionState==='failed'){no(new Error('falhou'));if(pc===eu)caiu()}}});
  await pc.setLocalDescription(await pc.createOffer());await Promise.race([new Promise(r=>{if(pc.iceGatheringState==='complete')r();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&r()}),dorme(3500)]);
  const r=await fetch(base+'sinal?passe='+passe,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sdp:pc.localDescription.sdp})});if(!r.ok)throw new Error('sinal');await pc.setRemoteDescription({type:'answer',sdp:(await r.json()).sdp});await abriu;
  const eu=pc;rc.onclose=()=>pc===eu&&caiu()}
+// ---------- Caminho reserva ----------
+// No 4G e no 5G a operadora costuma barrar a ligação direta. Aí tudo segue pelo mesmo túnel cifrado do Playnator, por um servidor
+// no meio do caminho, que não enxerga o que passa. Para o resto da página, é como se fosse a ligação direta.
+let reserva=false,peca,vezes=0;const prazo=(p,s)=>Promise.race([p,dorme(s*1e3).then(()=>{throw new Error('tempo')})]);
+const carregar=()=>peca??=import(base+'ponte.js?passe='+passe+'&n='+vezes++).then(async m=>{await m.default({module_or_path:base+'ponte.wasm?passe='+passe});return m}).catch(e=>{peca=null;throw e});
+async function pelaReserva(){
+ const m=await prazo(carregar(),45),bilhete=(await(await fetch(base+'convite',{cache:'no-store'})).text()).split('/')[2]||'',p=await prazo(m.Ponte.preparar(bilhete),15);
+ const livres=[],presos=new Map(),txt=new TextEncoder;let falhas=0,abrindo=false,ligada=true;
+ const novo=async()=>{const c=await prazo(p.abrir(),12),s=c.saida();return{c,s,r:s.entrada(),resto:null}};
+ // Uma ligação sempre pronta: abrir na hora de pular o filme custaria um segundo.
+ const repoe=()=>{if(abrindo||livres.length||!ligada)return;abrindo=true;novo().then(k=>ligada?livres.push(k):k.c.fechar()).catch(()=>{}).finally(()=>abrindo=false)};
+ const cabeca=async k=>{let b=k.resto||new Uint8Array(0);for(;;){for(let i=3;i<b.length;i++)if(b[i]===10&&b[i-1]===13&&b[i-2]===10){const l=new TextDecoder().decode(b.subarray(0,i+1)),n=/content-length: *(\d+)/i.exec(l);k.resto=b.slice(i+1);return{bom:l.split(' ')[1]==='200',n:n?+n[1]:null,fecha:/connection: *close/i.test(l)}}
+  const x=await k.r.ler();if(!x)throw new Error('fim');const y=new Uint8Array(b.length+x.length);y.set(b);y.set(x,b.length);b=y}};
+ async function atende(o){const longo=/^(web|vivo|teste)/.test(o.caminho),e={credito:o.credito||1e9,parou:false,acorda:null,k:null};presos.set(o.id,e);
+  const corpo=o.corpo?txt.encode(o.corpo):null,ini=txt.encode((corpo?'POST ':'GET ')+base+o.caminho+' HTTP/1.1\r\nHost: playnator\r\n'+(corpo?'Content-Type: application/json\r\nContent-Length: '+corpo.length+'\r\n':'')+'\r\n'),tudo=new Uint8Array(ini.length+(corpo?.length||0));tudo.set(ini);if(corpo)tudo.set(corpo,ini.length);
+  const comeca=async k=>{e.k=k;if(e.parou)throw new Error('parou');await prazo(k.s.mandar(tudo),12);return await prazo(cabeca(k),longo?45:12)};
+  try{let k=livres.shift(),h;repoe();
+   // A que estava guardada pode ter morrido parada: uma nova resolve.
+   if(k)try{h=await comeca(k)}catch(x){k.c.fechar();if(e.parou||x.message==='tempo')throw x;h=null}
+   if(!h)h=await comeca(k=await novo());
+   if(!h.bom)throw new Error('pedido');
+   let falta=h.n??Infinity,x=k.resto;k.resto=null;
+   while(falta){if(x?.length){if(x.length>falta){k.resto=x.slice(falta);x=x.subarray(0,falta)}falta-=x.length;visto+=x.length;e.credito-=x.length;abertos.get(o.id)?.dado(x);if(!falta)break}
+    while(e.credito<=0&&!e.parou)await new Promise(r=>e.acorda=r);if(e.parou)throw new Error('parou');
+    x=await(longo?k.r.ler():prazo(k.r.ler(),12));if(!x){if(h.n===null)break;throw new Error('fim')}}
+   falhas=0;if(h.fecha||h.n===null||!ligada||livres.length>2)k.c.fechar();else livres.push(k);
+   const a=abertos.get(o.id);abertos.delete(o.id);a?.fim()
+  }catch(x){try{e.k?.c.fechar()}catch{}const a=abertos.get(o.id);abertos.delete(o.id);a?.erro(new Error('pedido'));
+   if(!e.parou&&x.message!=='pedido'&&(falhas+=x.message==='tempo'?2:1)>=3)cai()}finally{presos.delete(o.id)}}
+ const desliga=()=>{if(!ligada)return;ligada=false;eu.connectionState='closed';canal.readyState='closed';for(const e of presos.values()){e.parou=true;e.acorda?.();try{e.k?.c.fechar()}catch{}}for(const k of livres.splice(0))k.c.fechar();p.encerrar().catch(()=>{})};
+ const cai=()=>{if(!ligada)return;desliga();if(pc===eu)caiu()};
+ const canal={readyState:'open',send(t){const o=JSON.parse(t);if(o.caminho)return void atende(o);const e=presos.get(o.id);if(!e)return;if(o.parar){e.parou=true;try{e.k?.c.fechar()}catch{}}else e.credito+=o.credito||0;e.acorda?.()}};
+ const eu={connectionState:'connected',close:desliga,confere(){falhas=1;pedir('sessao').catch(()=>{})}};
+ try{livres.push(await novo())}catch(e){p.encerrar().catch(()=>{});throw e}pc=eu;dc=rc=canal}
+// O celular dormiu com a página aberta: confere logo se o caminho continua de pé.
+{let desde=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)desde=performance.now();else if(reserva&&dentro&&performance.now()-desde>8e3)pc.confere?.()})}
+const chave=()=>'vel.'+ses.anfitriao+(reserva?'.r':'');
+// Quem estava direto e passou para a reserva não tem mais a mesma velocidade.
+function novaVelocidade(){if(!ses)return;const l=JSON.parse(mem.ler(chave(),'null'));vel=l?.vel??6;ida=l?.ida??.15;ses.vivo?opcoesVivo():opcoes()}
 // A internet de um dos dois oscilou, ou o celular dormiu: volta sozinho, com o mesmo link, sem perder o ponto.
 let dentro=false,acabouTudo=false,voltando=null;const aoVoltar=[];
 function encerrou(){acabouTudo=true;falha((ses?.nome||'Quem te convidou')+' encerrou a sessão.',true)}
@@ -93,8 +136,8 @@ async function testar(){$('med').hidden=false;$('ir').disabled=$('tes').disabled
   const r=setInterval(()=>{const t=(performance.now()-t0)/1e3;j.push([t,b]);if(j.length<9)return;const[t1,b1]=j[j.length-9],v=(b-b1)*8/(t-t1)/1e6;$('med').textContent='Medindo: '+v.toFixed(0)+' Mbps';
    parado=v>melhor*1.05?0:parado+1;melhor=Math.max(melhor,v);if(t>5&&(parado>14||melhor>media()*1.8+20)||t>S)acaba()},250);
   const f=fluxo('teste?s='+S,x=>{b+=x.length;f.usou(x.length)},acaba,e=>{clearInterval(r);no(e)})});
- mem.por('vel.'+ses.anfitriao,JSON.stringify({vel,ida,dia:new Date().toLocaleDateString('pt-BR')}));$('ir').disabled=$('tes').disabled=false;ses.vivo?opcoesVivo():opcoes()}
-function opcoes(){const s=sugerida(),m=media(),l=JSON.parse(mem.ler('vel.'+ses.anfitriao,'{}'));$('med').hidden=false;
+ mem.por(chave(),JSON.stringify({vel,ida,dia:new Date().toLocaleDateString('pt-BR')}));$('ir').disabled=$('tes').disabled=false;ses.vivo?opcoesVivo():opcoes()}
+function opcoes(){const s=sugerida(),m=media(),l=JSON.parse(mem.ler(chave(),'{}'));$('med').hidden=false;
  $('med').textContent=`Conexão entre vocês: ${vel.toFixed(0)} Mbps, medida em ${l.dia||'agora'}. O filme usa ${m.toFixed(0)} Mbps em média. `+(s.taxa?`Para não travar, ele vai ser comprimido para ${nomeQ(s)}.`:videoOk==='copy'?'Dá para ver no original, sem compressão.':'A conexão aguenta o original, mas este navegador não abre o vídeo dele, então ele vai convertido.');
  const qs=[['auto','Automática: '+nomeQ(s)],['0','Original, sem compressão'],...[80,50,30,20,12,8,5,3].filter(x=>x<m).map(x=>[x,nomeQ(comTaxa(x))])];
  for(const i of['eq','sq']){const a=$(i).value||'auto';$(i).replaceChildren(...qs.map(([v,t])=>new Option(t,v)));$(i).value=qs.some(x=>x[0]==a)?a:'auto'}}
@@ -139,7 +182,7 @@ aoVoltar.push(()=>{if(ses.vivo)return;seq=-1;seguir();if(tocando){carregando=fal
 const meu=()=>nomeCerto||$('nome').value.trim()||'Convidado';const vaga=()=>json('vaga?quem='+encodeURIComponent(meu())).then(r=>{if(r&&r.ok===false)falha(r.motivo)}).catch(()=>{});const acao=(a,t=0)=>pedir('pedido',{quem:meu(),acao:a,tempo:t}).catch(()=>{});
 let avT;function aviso(t,x=3500){$('av').textContent=t;$('av').style.display='block';clearTimeout(avT);avT=setTimeout(()=>$('av').style.display='none',x)}
 const hora=s=>{s=Math.max(0,s|0);return (s/3600|0)+':'+String((s/60|0)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
-function estado(){$('st').textContent=`Com ${ses.nome}, ${videoOk!=='copy'&&!q.taxa?'convertido para este navegador':nomeQ(q).toLowerCase()}`+`. Conexão de ${vel.toFixed(0)} Mbps`}
+function estado(){$('st').textContent=`Com ${ses.nome}, ${videoOk!=='copy'&&!q.taxa?'convertido para este navegador':nomeQ(q).toLowerCase()}`+`. Conexão de ${vel.toFixed(0)} Mbps`+(reserva?', pelo caminho reserva':'')}
 const toque=matchMedia('(pointer:coarse)').matches;let nossoPonto=-9,nosso=-1e9,pedi=-1e9,segura=0;
 let semNada=0,vistoAntes=0,travou=0,arr=false;setInterval(()=>{if(!tocando)return;const v=$('v');encher();if(!arr){$('tempo').max=ses.duracao;$('tempo').value=v.currentTime}$('rel').textContent=hora(arr?$('tempo').value:v.currentTime)+' / '+hora(ses.duracao);
  const t=v.currentTime,f=$('sl').value==='1'?falas.filter(x=>x[0]<=t&&x[1]>t).map(x=>x[2]).join('\n'):'';if($('leg').textContent!==f)$('leg').textContent=f;if(toque){pinta();legenda()}
@@ -211,7 +254,7 @@ if(toque){const j=$('j');j.classList.add('toque');
  addEventListener('resize',arruma);for(const x of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(x,arruma);arruma()}
 // ---------- Ao vivo ----------
 let tetoVivo=0,qVivo=null;const automatica=()=>comTaxa(Math.max(2,Math.min(ses.vivo.teto,(vel||33)*.6)));
-function opcoesVivo(){const v=ses.vivo,l=JSON.parse(mem.ler('vel.'+ses.anfitriao,'{}'));$('med').hidden=false;$('med').textContent=`Conexão entre vocês: ${vel.toFixed(0)} Mbps, medida em ${l.dia||'agora'}. Vai em ${nomeQ(automatica())}.`;
+function opcoesVivo(){const v=ses.vivo,l=JSON.parse(mem.ler(chave(),'{}'));$('med').hidden=false;$('med').textContent=`Conexão entre vocês: ${vel.toFixed(0)} Mbps, medida em ${l.dia||'agora'}. Vai em ${nomeQ(automatica())}.`;
  for(const i of['eq','sq']){$(i).replaceChildren(new Option('Automática: '+nomeQ(automatica()),'auto'),...[...new Set([v.teto,80,50,30,20,12,8,5])].filter(x=>x<=v.teto).map(x=>new Option(nomeQ(comTaxa(x)),x)));$(i).value='auto'}}
 // Do mais eficiente para o de reserva, mas só o que este aparelho toca pela placa de vídeo.
 async function formatos(){const M=window.ManagedMediaSource||window.MediaSource,v=ses.vivo,l=[];if(!M)throw new Error('Este navegador não consegue tocar o vídeo. Use o Chrome ou o Safari atualizado.');
@@ -220,7 +263,7 @@ async function formatos(){const M=window.ManagedMediaSource||window.MediaSource,
 async function aoVivo(s){ses=s;const v=$('v'),j=$('j');j.classList.add('vivo');document.title=$('t2').textContent=$('mn').textContent=s.titulo;$('tit').textContent=s.titulo;$('sub').textContent=`${s.nome} está transmitindo, até ${s.vivo.altura}p e ${s.vivo.quadros} quadros por segundo${s.vivo.hdr?', em HDR':''}.`;
  const cods=await formatos(),M=window.ManagedMediaSource||window.MediaSource,a=x=>M.isTypeSupported(`audio/mp4; codecs="${x}"`),so=a('flac')?'flac':a('opus')?'opus':'aac',hdr=s.vivo.hdr&&matchMedia('(dynamic-range: high)').matches?1:0;
  for(const i of['ea','el'])$(i).hidden=document.querySelector(`label[for=${i}]`).hidden=true;$('op').hidden=$('ir').hidden=$('tes').hidden=false;
- const g=JSON.parse(mem.ler('vel.'+s.anfitriao,'null'));if(g){vel=g.vel;ida=g.ida;opcoesVivo()}else await testar();
+ const g=JSON.parse(mem.ler(chave(),'null'));if(g){vel=g.vel;ida=g.ida;opcoesVivo()}else await testar();
  let ger=0,sb=null,ms=null,fl=null,fila=[],reducao=1,falhas=0,alvoG=toque?.4:.25,menor=1e9,desde=0,parou=false,parouEm=-1e9,abriu=0,chegouEm=0;v.preservesPitch=false;
  const congela=()=>{const c=$('gelo');if(!v.videoWidth)return;c.width=v.videoWidth;c.height=v.videoHeight;try{c.getContext('2d').drawImage(v,0,0);c.style.display='block'}catch{}};v.addEventListener('playing',()=>$('gelo').style.display='none');
  const poe=()=>{if(!sb||sb.updating||ms.readyState!=='open')return;const t=v.currentTime;try{if(sb.buffered.length&&sb.buffered.start(0)<t-20){sb.remove(0,t-8);return}if(!fila.length)return;
@@ -258,8 +301,8 @@ async function aoVivo(s){ses=s;const v=$('v'),j=$('j');j.classList.add('vivo');d
  if(!aprovado){$('sub').textContent='Diga o seu nome. Quem te convidou vê o pedido e deixa você entrar.';$('quem').hidden=$('bate').hidden=false;
   await new Promise(ok=>{$('bate').onclick=ok;$('nome').onkeydown=e=>{if(e.key==='Enter')ok()}});mem.por('nome',$('nome').value);$('quem').hidden=$('bate').hidden=true;$('sub').textContent='Pedindo para entrar.'}
  if(!await bater())return;$('sub').textContent='Ligando ao computador de quem te convidou.';
- let ultimo;for(let i=0;i<4;i++){try{await ligar();ultimo=null;break}catch(e){ultimo=e;try{pc.close()}catch{}if(e.message==='sinal')break;$('sub').textContent='Ainda tentando ligar os dois computadores.'}}
- if(ultimo){const e=ultimo;return falha(e.message==='sinal'?'O convite não vale mais. Peça outro link.':'Não consegui ligar os dois computadores direto. Uma das redes pode estar bloqueando. No Windows, tente pelo Playnator.')}
+ let ultimo;for(let i=0;i<3;i++){try{await ligar();ultimo=null;break}catch(e){ultimo=e;try{pc.close()}catch{}if(e.message==='sinal')break;$('sub').textContent='Ainda tentando ligar os dois computadores.'}}
+ if(ultimo){const e=ultimo;return falha(e.message==='sinal'?'O convite não vale mais. Peça outro link.':'Não consegui chegar até quem te convidou, nem pelo caminho reserva. Confira a internet dos dois e abra o link de novo.')}
  try{let s;while(!(s=await json('sessao'))){$('sub').textContent='Tudo certo. Esperando abrirem um filme.';await dorme(1500)}if(s.vivo)return await aoVivo(s);await preparar(s);$('tit').textContent=s.titulo;$('sub').textContent=s.nome+' te convidou. Cada um escolhe o seu áudio e a sua legenda; a pausa vale para todos.';$('op').hidden=$('ir').hidden=$('tes').hidden=false;
-  const l=JSON.parse(mem.ler('vel.'+s.anfitriao,'null'));seguir();if(l){vel=l.vel;ida=l.ida;opcoes()}else await testar()}catch(e){falha(e.message)}})();
+  const l=JSON.parse(mem.ler(chave(),'null'));seguir();if(l){vel=l.vel;ida=l.ida;opcoes()}else await testar()}catch(e){falha(e.message)}})();
 </script></body></html>

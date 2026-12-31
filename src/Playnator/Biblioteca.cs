@@ -57,15 +57,22 @@ public sealed class Item(Ficha f) : INotifyPropertyChanged
     public void Mudou() => PropertyChanged?.Invoke(this, new(null));
 }
 
-/// <summary>Uma coleção na estante, com as capas dos primeiros filmes.</summary>
-public sealed class ItemColecao(Colecao c, List<Item> filmes)
+/// <summary>Uma coleção na estante, com as capas dos primeiros filmes e, se for de um ator, o rosto dele.</summary>
+public sealed class ItemColecao(Colecao c, List<Item> filmes) : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+    ImageSource? _rosto;
+    bool _pedido;
+    public ImageSource? Rosto { get { if (!_pedido) { _pedido = true; _ = Carregar(); } return _rosto; } }
+    async Task Carregar() { if (await Imagens.Abrir(Colecao.Foto, 72) is { } b) { _rosto = b; PropertyChanged?.Invoke(this, new(nameof(Rosto))); } }
+    public Visibility ComRosto => Colecao.Foto is null ? Visibility.Collapsed : Visibility.Visible;
     public Colecao Colecao { get; } = c;
     public List<Item> Filmes { get; } = filmes;
     public string Nome => Colecao.Nome;
-    public string Detalhe => $"{Filmes.Count} filmes";
+    public string Detalhe => Filmes.Count == 1 ? "1 filme" : $"{Filmes.Count} filmes";
     public Item Primeiro => Filmes[0];
-    public Item Segundo => Filmes[1];
+    public Item? Segundo => Filmes.Count > 1 ? Filmes[1] : null;
+    public Visibility ComSegundo => Filmes.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
     public Item? Terceiro => Filmes.Count > 2 ? Filmes[2] : null;
 }
 
@@ -179,6 +186,11 @@ public sealed class Biblioteca
     public ObservableCollection<Item> Continuar { get; } = [];
     public ObservableCollection<Item> Recentes { get; } = [];
     public ObservableCollection<ItemColecao> Colecoes { get; } = [];
+    /// <summary>Os jeitos de juntar que dão alguma coleção nesta estante.</summary>
+    public IReadOnlyList<Agrupar> Tipos { get; private set; } = [];
+    public Agrupar Tipo { get; private set; }
+    Agrupar _querido;
+    public void JuntarPor(Agrupar por) { _querido = por; Mostrar(); }
     public Item? Destaque { get; private set; }
     public IReadOnlyList<string> Pastas_ => _g.Pastas;
     public Filtro Filtro { get; private set; } = new();
@@ -254,7 +266,7 @@ public sealed class Biblioteca
             .Where(f => f is { Posicao: > 0, Terminado: false, VistoEm: not null }).OrderByDescending(f => f.VistoEm).Take(12).ToList();
         var bons = todos.Where(f => Cartao(f).Aviso == "").ToList();
         Total = todos.Count;
-        Selos = [.. new[] { "4K", "Dolby Vision", "HDR", "Atmos", "DTS:X" }.Where(s => todos.Count(f => Estante.TemSelo(f, s)) is var n && n > 0 && n < todos.Count)];
+        Selos = [.. Estante.Selos.Where(s => todos.Count(f => Estante.TemSelo(f, s)) is var n && n > 0 && n < todos.Count)];
         Generos = [.. todos.SelectMany(f => f.Generos).Distinct().Order(StringComparer.CurrentCultureIgnoreCase)];
         var d = Estante.Destaque(parados, bons.Count > 0 ? bons : todos);
         Destaque = d is null ? null : Cartao(d);
@@ -262,7 +274,10 @@ public sealed class Biblioteca
         // O primeiro já está em destaque no alto.
         Trocar(Continuar, Filtro.Vazio ? parados.Skip(1).Select(Cartao) : []);
         Trocar(Recentes, Filtro.Vazio ? Estante.Recentes(bons, DateTime.Now).Select(Cartao) : []);
-        var colecoes = Filtro.Vazio ? Estante.Colecoes(todos) : [];
+        var porTipo = Enum.GetValues<Agrupar>().ToDictionary(t => t, t => Filtro.Vazio ? Estante.Colecoes(todos, t) : []);
+        Tipos = [.. porTipo.Where(x => x.Value.Count > 0).Select(x => x.Key)];
+        Tipo = Tipos.Count == 0 || Tipos.Contains(_querido) ? _querido : Tipos[0];
+        var colecoes = porTipo[Tipo];
         if (!colecoes.Select(c => (c.Id, string.Join('|', c.Filmes.Select(f => f.Caminho)))).SequenceEqual(Colecoes.Select(c => (c.Colecao.Id, string.Join('|', c.Colecao.Filmes.Select(f => f.Caminho))))))
         {
             Colecoes.Clear();

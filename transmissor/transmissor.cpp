@@ -339,7 +339,7 @@ struct Som {
 // ---------- Codificadores ----------
 struct Candidato { const char *familia, *nome; bool naPlaca; };
 struct Codificador {
-    AVCodecContext* c = nullptr; AVBufferRef *dev = nullptr, *quadros = nullptr; Candidato k{}; Placa* p; int w, h, bits, modo; AVFrame* ultimo = nullptr; int mandados = 0, saidos = 0;
+    AVCodecContext* c = nullptr; AVBufferRef *dev = nullptr, *quadros = nullptr; Candidato k{}; Placa* p; int w, h, bits, modo; AVFrame* ultimo = nullptr; int mandados = 0, saidos = 0; int64_t inteiro = 0;
     void fechar() { av_frame_free(&ultimo); avcodec_free_context(&c); av_buffer_unref(&quadros); av_buffer_unref(&dev); mandados = saidos = 0; }
     void abrir(Placa& pl, Candidato cand, int w_, int h_, double fps, int modo_, double mbps) {
         fechar(); p = &pl; k = cand; w = w_; h = h_; modo = modo_; std::string n = k.nome; bool avc = !strcmp(k.familia, "avc"), lib = n.rfind("lib", 0) == 0; bits = avc ? 8 : 10;
@@ -358,12 +358,12 @@ struct Codificador {
         }
         AVDictionary* o = nullptr; auto por = [&](const char* a, const char* b) { av_dict_set(&o, a, b, 0); };
         double pontos = (double)w * h * fps;
-        if (n.find("_amf") != std::string::npos) { por("usage", "lowlatency_high_quality"); por("quality", pontos < 4.6e8 ? "quality" : pontos < 6e8 ? "balanced" : "speed"); por("rc", "vbr_peak"); por("async_depth", "2"); por("bf", "0"); if (n[0] == 'a') por("latency", "real_time"); else if (n[0] == 'h' && !avc) por("profile", "main10"); }
-        else if (n.find("_nvenc") != std::string::npos) { por("preset", pontos < 4.6e8 ? "p5" : "p3"); por("tune", "ull"); por("rc", "vbr"); por("multipass", "qres"); por("delay", "0"); por("zerolatency", "1"); por("rc-lookahead", "0"); por("spatial-aq", "1"); }
-        else if (n.find("_qsv") != std::string::npos) { por("preset", "medium"); por("async_depth", "1"); por("low_delay_brc", "1"); }
-        else if (n == "libsvtav1") { por("preset", "12"); por("svtav1-params", "pred-struct=1:rc=2:lookahead=0:tune=1"); c->rc_max_rate = 0; c->rc_buffer_size = 0; }
-        else if (n == "libx265") { por("preset", "ultrafast"); por("tune", "zerolatency"); por("x265-params", "log-level=error:repeat-headers=0"); }
-        else if (n == "libx264") { por("preset", "superfast"); por("tune", "zerolatency"); }
+        if (n.find("_amf") != std::string::npos) { por("usage", "lowlatency_high_quality"); por("quality", pontos < 4.6e8 ? "quality" : pontos < 6e8 ? "balanced" : "speed"); por("rc", "vbr_peak"); por("async_depth", "2"); por("bf", "0"); por("forced_idr", "1"); if (n[0] == 'a') por("latency", "real_time"); else if (n[0] == 'h' && !avc) por("profile", "main10"); }
+        else if (n.find("_nvenc") != std::string::npos) { por("preset", pontos < 4.6e8 ? "p5" : "p3"); por("tune", "ull"); por("rc", "vbr"); por("multipass", "qres"); por("delay", "0"); por("zerolatency", "1"); por("rc-lookahead", "0"); por("spatial-aq", "1"); por("forced-idr", "1"); }
+        else if (n.find("_qsv") != std::string::npos) { por("preset", "medium"); por("async_depth", "1"); por("low_delay_brc", "1"); por("forced_idr", "1"); }
+        else if (n == "libsvtav1") { por("preset", "12"); por("svtav1-params", "pred-struct=1:rc=2:lookahead=0:tune=1"); c->gop_size = (int)(fps * 1.5); c->rc_max_rate = 0; c->rc_buffer_size = 0; }
+        else if (n == "libx265") { por("preset", "ultrafast"); por("tune", "zerolatency"); por("forced-idr", "1"); por("x265-params", "log-level=error:repeat-headers=0"); }
+        else if (n == "libx264") { por("preset", "superfast"); por("tune", "zerolatency"); por("forced-idr", "1"); }
         int r = avcodec_open2(c, e, &o); while (auto x = av_dict_iterate(o, nullptr)) { diz("aviso %s ignorou %s", k.nome, x->key); av_dict_set(&o, std::string(x->key).c_str(), nullptr, 0); } av_dict_free(&o); OK(r);
         if (!k.naPlaca) {
             auto f1 = bits == 10 ? DXGI_FORMAT_R16_UNORM : DXGI_FORMAT_R8_UNORM, f2 = bits == 10 ? DXGI_FORMAT_R16G16_UNORM : DXGI_FORMAT_R8G8_UNORM;
@@ -403,7 +403,10 @@ struct Codificador {
             metadados(f); av_frame_free(&ultimo); ultimo = f;
         }
         if (!ultimo) return;
-        ultimo->pts = pts; ultimo->pict_type = mandados == 0 ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE; OK(avcodec_send_frame(c, ultimo)); mandados++;
+        // Um quadro inteiro a cada 5 segundos de relógio. Contar quadros não serve: um filme de 24 numa tela de 120 levaria 25
+        // segundos, e o navegador de quem assiste só consegue descartar o que já passou até o último quadro inteiro.
+        bool chave = mandados == 0 || pts - inteiro >= 5 * 90000; if (chave) inteiro = pts;
+        ultimo->pts = pts; ultimo->pict_type = chave ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE; OK(avcodec_send_frame(c, ultimo)); mandados++;
     }
 };
 

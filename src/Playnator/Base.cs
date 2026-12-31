@@ -57,6 +57,8 @@ public sealed class Config
     /// <summary>Este computador não decodifica AV1 na placa: melhor receber H.265.</summary>
     public bool SemAv1 { get; set; }
     public Ordem Ordem { get; set; }
+    /// <summary>De que jeito as coleções aparecem na estante.</summary>
+    public Agrupar Colecoes { get; set; }
     /// <summary>Tamanho e lugar da janela: esquerda, alto, largura, altura e se estava maximizada.</summary>
     public double[]? Janela { get; set; }
     /// <summary>Largura e canto da janelinha, em pontos da tela.</summary>

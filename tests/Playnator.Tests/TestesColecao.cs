@@ -36,6 +36,32 @@ public class ColecaoTestes
     }
 
     [Fact]
+    public void JuntaDeVariosJeitos()
+    {
+        Ficha P(string nome, int? ano, string direcao, string[] elenco, double nota, double min, string idade, params string[] generos)
+        {
+            var f = F(nome, nota: nota, dur: min * 60);
+            (f.Ano, f.Direcao, f.Elenco, f.Classificacao, f.Generos) = (ano, direcao, [.. elenco.Select(n => new Ator(n, "", n + ".jpg"))], idade, [.. generos]);
+            return f;
+        }
+        Ficha[] l = [P("Um", 1999, "Ana, Bia", ["Zeca", "Rui"], 9.1, 80, "18 anos", "Drama"), P("Dois", 1994, "Ana", ["Rui", "Zeca", "Zeca"], 7, 119, "Livre", "Drama", "Ação"),
+            P("Três", 2021, "Bia", ["Rui"], 5.2, 200, "10 anos", "Ação"), P("Quatro", null, "", [], 0, 0, "")];
+        string[] N(Agrupar por) => [.. Estante.Colecoes(l, por).Select(c => c.Nome + ": " + string.Join(", ", c.Filmes.Select(f => f.Nome)))];
+        Assert.Empty(N(Agrupar.Sagas));
+        Assert.Equal(["Ana: Dois, Um", "Bia: Um, Três"], N(Agrupar.Diretores));
+        // Quem tem mais filmes vem antes, e ninguém conta duas vezes no mesmo filme.
+        Assert.Equal(["Rui: Dois, Um, Três", "Zeca: Dois, Um"], N(Agrupar.Atores));
+        Assert.Equal("Rui.jpg", Estante.Colecoes(l, Agrupar.Atores)[0].Foto);
+        Assert.Equal(["Ação: Dois, Três", "Drama: Dois, Um"], N(Agrupar.Generos));
+        Assert.Equal(["Anos 2020: Três", "Anos 90: Dois, Um"], N(Agrupar.Decadas));
+        Assert.Equal(["2021: Três", "1999: Um", "1994: Dois"], N(Agrupar.Anos));
+        Assert.Equal(["Nota 9 ou mais: Um", "Nota 7 a 8: Dois", "Abaixo de 6: Três"], N(Agrupar.Notas));
+        Assert.Equal(["Até 1h30: Um", "De 1h30 a 2h: Dois", "Mais de 3h: Três"], N(Agrupar.Duracao));
+        Assert.Equal(["Livre: Dois", "10 anos: Três", "18 anos: Um"], N(Agrupar.Idade));
+        Assert.Empty(N(Agrupar.Qualidade));
+    }
+
+    [Fact]
     public void ReconheceFilmeQueMudouDeLugar()
     {
         var a = F("A"); a.Tamanho = 10;

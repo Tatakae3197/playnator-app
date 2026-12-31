@@ -7,16 +7,16 @@ namespace Playnator;
 sealed class JanelaNovidades : Window
 {
     /// <summary>Muda quando há novidade que vale a pena contar. Correção pequena não abre janela.</summary>
-    public const string Desta = "1.0.1";
+    public const string Desta = "1.0.2";
 
     static readonly (string Icone, string Titulo, string Texto)[] Lista =
     [
+        ("\uE8EA", "Celular no 4G e no 5G", "O link do assistir junto abre no iPhone e no Android também fora do Wi-Fi. Se a operadora barrar a ligação direta, a página acha outro caminho sozinha."),
+        ("\uE8F1", "Coleções do seu jeito", "A estante junta os filmes por saga, diretor, ator, gênero, década, lançamento, nota, duração, imagem e som e classificação."),
         ("\uE716", "Você decide quem entra", "Quem abre o seu link pede para entrar, e um aviso aparece no canto da tela. Sem o seu sim, ninguém vê nada."),
         ("\uE9D9", "Por que travou", "No botão Assistir junto, o app procura o motivo e diz o que fazer: a sua internet, a do outro, o disco ou a placa de vídeo."),
         ("\uED14", "QR code no convite", "Aponte a câmera do celular e o filme abre no navegador, sem mandar link."),
-        ("\uE8F1", "A cópia certa do filme", "O mesmo filme em duas pastas vira um cartaz só, e o app abre a cópia que está inteira."),
-        ("\uEDA2", "HD lento e pendrive", "O app mede o disco e se ajusta a ele: lê mais adiante e limita quantas pessoas cabem no assistir junto."),
-        ("\uE939", "Relatar problema", "Em Ajustes, Sobre. O relato sai sem nome de filme, de pasta ou de pessoa, e você lê tudo antes."),
+        ("\uE8C8", "A cópia certa do filme", "O mesmo filme em duas pastas vira um cartaz só, e o app abre a cópia que está inteira."),
     ];
 
     public JanelaNovidades()

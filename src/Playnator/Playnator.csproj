@@ -19,6 +19,8 @@
     <Resource Include="Assets/playnator.ico" />
     <Resource Include="Assets/fontes/*.ttf" />
     <EmbeddedResource Include="Assets/junto.html" LogicalName="junto.html" />
+    <EmbeddedResource Include="../../libs/ponte/ponte.js.gz" LogicalName="ponte.js" Condition="Exists('../../libs/ponte/ponte.js.gz')" />
+    <EmbeddedResource Include="../../libs/ponte/ponte.wasm.gz" LogicalName="ponte.wasm" Condition="Exists('../../libs/ponte/ponte.wasm.gz')" />
     <None Include="../../libs/rtc/*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="LICENCAS.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../libs/libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

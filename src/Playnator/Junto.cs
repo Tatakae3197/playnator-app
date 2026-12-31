@@ -137,10 +137,19 @@ public sealed partial class JuntoAnfitriao : IDisposable
     readonly ConcurrentDictionary<string, DateTime> _caidos = new();
     public void Saiu(string quem) { Servidor.Vistos.TryRemove(quem, out _); _caidos.TryRemove(quem, out _); if (_pessoas.TryRemove(quem, out _)) Mudou?.Invoke(); }
 
+    static async Task<byte[]?> Peca(string nome)
+    {
+        using var r = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(nome);
+        if (r is null) return null;
+        using var m = new MemoryStream();
+        await r.CopyToAsync(m);
+        return m.ToArray();
+    }
+
     public async Task Iniciar()
     {
-        using (var r = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("junto.html")!)
-        using (var m = new MemoryStream()) { await r.CopyToAsync(m); Servidor.Pagina = m.ToArray(); }
+        Servidor.Pagina = await Peca("junto.html") ?? [];
+        foreach (var n in new[] { "ponte.js", "ponte.wasm" }) if (await Peca(n) is { } b) Servidor.Pecas[n] = b;
         Servidor.Preparar = Conversor.Abrir;
         var roteador = Roteador.Procurar(_local);
         _ = roteador.ContinueWith(t => Log.Escrever(t.Result is null ? "roteador: sem UPnP" : "roteador: aceita abrir porta"), TaskContinuationOptions.OnlyOnRanToCompletion);

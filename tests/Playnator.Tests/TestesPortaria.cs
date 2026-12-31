@@ -48,6 +48,47 @@ public class PortariaTestes
         Temporario.Apagar(f);
     }
 
+    /// <summary>O caminho reserva do navegador vem pelo endereço público, mas só para quem foi aprovado. O filme continua sem passar por lá.</summary>
+    [Fact]
+    public async Task EntregaOCaminhoReserva()
+    {
+        var porta = new Portaria();
+        string? oferta = null;
+        using var s = new ServidorJunto { Portaria = porta, Sinalizar = o => { oferta = o; return Task.FromResult("sdp"); } };
+        s.Trocar(S, null);
+        s.Pecas["ponte.js"] = [1, 2, 3];
+        async Task<HttpResponseMessage> Fora(string rota, HttpContent? corpo = null)
+        {
+            using var m = new HttpRequestMessage(corpo is null ? HttpMethod.Get : HttpMethod.Post, $"http://127.0.0.1:{s.Porta}/{s.Senha}/{rota}") { Content = corpo };
+            m.Headers.Add("Cf-Ray", "x");
+            m.Headers.Add("Cf-Connecting-Ip", "2804:14c::77");
+            return await Http.SendAsync(m);
+        }
+        var c = new ClienteJunto(Http, $"http://127.0.0.1:{s.Porta}", s.Senha) { Quem = "Bia", Passe = Portaria.NovoPasse() };
+        await c.Bater(default);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Fora("ponte.js?passe=" + c.Passe)).StatusCode);
+        porta.Responder(c.Passe, true);
+        using var r = await Fora("ponte.js?passe=" + c.Passe);
+        Assert.Equal(("text/javascript", "gzip"), (r.Content.Headers.ContentType!.MediaType, r.Content.Headers.ContentEncoding.Single()));
+        Assert.Equal([1, 2, 3], await r.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await Fora("ponte.wasm?passe=" + c.Passe)).StatusCode);
+        foreach (var rota in new[] { "filme/1", "web/1", "vivo/1", "sessao", "andamento", "teste" }) Assert.Equal(HttpStatusCode.Forbidden, (await Fora(rota + "?passe=" + c.Passe)).StatusCode);
+        await Fora("sinal?passe=" + c.Passe, new StringContent("{\"sdp\":\"a=candidate:1 1 udp 9 abc.local 5000 typ host\"}"));
+        Assert.Contains(" 2804:14c::77 5000 typ host", oferta);
+    }
+
+    [Fact]
+    public void AchaOCelularPeloEnderecoDoPedido()
+    {
+        const string sdp = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=candidate:1 1 udp 2113937151 a-b.local 51000 typ host generation 0\r\na=candidate:2 1 tcp 5 a-b.local 9 typ host tcptype active\r\na=candidate:3 1 udp 6 177.1.1.1 52000 typ srflx raddr 0.0.0.0 rport 0\r\na=mid:0\r\n";
+        var com = Oferta.ComEndereco(sdp, "2804:14c:1::5").Split("\r\n");
+        Assert.Equal("a=candidate:770 1 udp 2113937151 2804:14c:1::5 51000 typ host", com[5]);
+        Assert.Equal(sdp.Split("\r\n").Length + 1, com.Length);
+        // Endereço que não leva ao próprio aparelho não entra: IPv4 é o da operadora, e os outros são da rede de dentro.
+        foreach (var ip in new[] { null, "", "177.1.1.1", "::1", "fe80::1", "fd00::1", "::ffff:177.1.1.1", "lixo" }) Assert.Equal(sdp, Oferta.ComEndereco(sdp, ip));
+        Assert.Equal("v=0", Oferta.ComEndereco("v=0", "2804::1"));
+    }
+
     /// <summary>Quem foi aprovado como Bia não consegue pausar nem falar como se fosse outra pessoa.</summary>
     [Fact]
     public async Task ValeONomeAprovado()

@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Windows.Input;
+using Agrupar = Playnator.Core.Agrupar;
 
 namespace Playnator;
 
@@ -40,9 +41,10 @@ sealed partial class Autoteste(MainWindow j, string saida)
             {
                 var f = Do(nome).Ficha;
                 (f.Capa, f.Fundo, f.Logo) = (base_ + "-capa.jpg", base_ + "-fundo.jpg", File.Exists(Path.Combine(arte, base_ + "-logo.png")) ? base_ + "-logo.png" : null);
-                (f.Generos, f.Nota, f.Sinopse, f.Classificacao, f.Direcao, f.TituloOriginal) = ([.. genero.Split(", ")], nota, sinopse, "14 anos", "Marina Torquato", nome == "Zênite" ? "Zenith" : "");
+                (f.Generos, f.Nota, f.Sinopse, f.Classificacao, f.Direcao, f.TituloOriginal) = ([.. genero.Split(", ")], nota, sinopse, nota > 8 ? "Livre" : "14 anos", nome.StartsWith("Mar") ? "Marina Torquato" : nota > 7.5 ? "Ivo Salgado" : "Rute Camargo, Ivo Salgado", nome == "Zênite" ? "Zenith" : "");
                 (f.ColecaoId, f.ColecaoNome, f.Trailer, f.TmdbId, f.Detalhado) = (colecao, colecao is null ? "" : "Mar Aberto", "teste", 100 + nome.Sum(x => x), true);
                 f.Elenco = [new("Davi Monteiro", "Capitão Ravi", "rosto0.jpg"), new("Lúcia Farias", "Teresa", "rosto1.jpg"), new("Caio Benevides", "O faroleiro", "rosto2.jpg"), new("Nina Aguiar", "Doutora Alencar", "rosto3.jpg"), new("Otto Prates", "Voz do rádio", "rosto4.jpg"), new("Helena Duarte", "A irmã", null)];
+                if (nome != "Alvorada") f.Elenco = [.. f.Elenco.Where((_, i) => (nome.Length >> i & 1) == 0 || i == 1)];
                 Do(nome).Mudou();
             }
             Encher("Alvorada", "alvorada", "Ficção científica, Aventura", 8.1, "No último verão antes da mudança do sol, uma cartógrafa atravessa o deserto atrás do rio que só existe nos mapas do pai. O que ela acha na nascente muda o que sobrou do mundo.");
@@ -68,6 +70,27 @@ sealed partial class Autoteste(MainWindow j, string saida)
         j.Rolagem.ScrollToVerticalOffset(560);
         await Task.Delay(500);
         await Foto("17-fileiras");
+        if (Environment.GetEnvironmentVariable("PLAYNATOR_ARTE") is not null)
+        {
+            // Todos os jeitos de juntar têm o que mostrar nesta estante.
+            if (j.Estante_.Tipos.Count != Enum.GetValues<Agrupar>().Length) throw new InvalidOperationException("Faltou tipo de coleção: " + string.Join(", ", j.Estante_.Tipos));
+            foreach (var t in j.Estante_.Tipos.ToArray())
+            {
+                j.EscolherTipo(t);
+                await Task.Delay(350);
+                _r["coleções " + t] = j.Estante_.Colecoes.Select(c => $"{c.Nome}: {string.Join(", ", c.Filmes.Select(i => i.Nome))}").ToArray();
+                if (j.Estante_.Tipo != t || j.Estante_.Colecoes.Count == 0) throw new InvalidOperationException("Coleção vazia: " + t);
+                if (t is Agrupar.Atores or Agrupar.Decadas or Agrupar.Duracao) await Foto("44-colecoes-" + t.ToString().ToLowerInvariant());
+            }
+            j.TodasAsColecoes.IsChecked = true;
+            j.EscolherTipo(Agrupar.Atores);
+            j.TodasAsColecoes.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Task.Delay(400);
+            await Foto("45-colecoes-todas");
+            j.TodasAsColecoes.IsChecked = false;
+            j.TodasAsColecoes.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            j.EscolherTipo(Agrupar.Sagas);
+        }
         j.Estante_.Filtrar(j.Estante_.Filtro with { Selos = new HashSet<string> { "4K" }, NaoVistos = true });
         await Task.Delay(500);
         await Foto("18-filtro");

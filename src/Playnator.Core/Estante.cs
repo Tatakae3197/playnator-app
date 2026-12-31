@@ -76,7 +76,10 @@ public sealed record Filtro(string Busca = "", bool NaoVistos = false, string? G
     public bool Vazio => Busca == "" && !NaoVistos && Genero is null && Selos.Count == 0;
 }
 
-public sealed record Colecao(int Id, string Nome, List<Ficha> Filmes);
+public sealed record Colecao(string Id, string Nome, List<Ficha> Filmes, string? Foto = null);
+
+/// <summary>De que jeito os filmes se juntam em coleções. A ordem é a que aparece na tela.</summary>
+public enum Agrupar { Sagas, Diretores, Atores, Generos, Decadas, Anos, Notas, Duracao, Qualidade, Idade }
 
 /// <summary>Como os filmes são escolhidos, ordenados e agrupados na estante.</summary>
 public static partial class Estante
@@ -116,10 +119,46 @@ public static partial class Estante
     [GeneratedRegex(@"(?i)^\s*cole[cç][aã]o\s+|[\s:\-–—]*[\(\[]?\s*(cole[cç][aã]o|collection)\s*[\)\]]?\s*$")] private static partial Regex Sobra();
     public static string NomeDaColecao(string n) => Sobra().Replace(n, "").Trim() is { Length: > 0 } x ? x : n;
 
-    /// <summary>Só vale coleção com pelo menos dois filmes na estante.</summary>
-    public static List<Colecao> Colecoes(IEnumerable<Ficha> todas) =>
-        [.. todas.Where(f => f.ColecaoId is not null).GroupBy(f => f.ColecaoId!.Value).Where(g => g.Count() > 1)
-            .Select(g => new Colecao(g.Key, g.First().ColecaoNome, [.. g.OrderBy(f => f.Ano ?? 9999).ThenBy(f => f.Nome, Alfabeto)])).OrderBy(c => ParaOrdenar(c.Nome), Alfabeto)];
+    /// <summary>
+    /// Coleções prontas com o que a estante já sabe dos filmes. Saga e pessoa só valem com pelo menos dois filmes; nas outras,
+    /// que dividem a estante inteira, nenhum filme fica de fora.
+    /// </summary>
+    public static List<Colecao> Colecoes(IEnumerable<Ficha> todas, Agrupar por = Agrupar.Sagas)
+    {
+        var l = todas.Where(f => !f.Serie).ToList();
+        // Junta pela chave, na ordem do número que vem com ela.
+        List<Colecao> Partes(Func<Ficha, IEnumerable<(double Ordem, string Nome)>> onde, Func<IEnumerable<Ficha>, IEnumerable<Ficha>>? arruma = null) =>
+            [.. l.SelectMany(f => onde(f).Distinct().Select(x => (x, f))).GroupBy(x => x.x, x => x.f).OrderBy(g => g.Key.Ordem).ThenBy(g => g.Key.Nome, Alfabeto)
+                .Select(g => new Colecao(por + "|" + g.Key.Nome, g.Key.Nome, [.. (arruma ?? Cronologia)(g)]))];
+        IEnumerable<(double, string)> Um(bool vale, double ordem, string nome) => vale ? [(ordem, nome)] : [];
+        // Quem tem mais filmes na estante vem primeiro; no empate, quem costuma ter o papel maior.
+        List<Colecao> Pessoas(Func<Ficha, IEnumerable<(string Nome, string? Foto)>> quem) =>
+            [.. l.SelectMany(f => quem(f).Where(p => p.Nome != "").DistinctBy(p => p.Nome).Select((p, i) => (p, i, f))).GroupBy(x => x.p.Nome).Where(g => g.Count() > 1)
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Average(x => x.i)).ThenBy(g => g.Key, Alfabeto).Take(MaximoDePessoas)
+                .Select(g => new Colecao(por + "|" + g.Key, g.Key, [.. Cronologia(g.Select(x => x.f))], g.Select(x => x.p.Foto).FirstOrDefault(x => x is not null)))];
+        return por switch
+        {
+            Agrupar.Sagas => [.. l.Where(f => f.ColecaoId is not null).GroupBy(f => f.ColecaoId!.Value).Where(g => g.Count() > 1)
+                .Select(g => new Colecao(por + "|" + g.Key, g.First().ColecaoNome, [.. Cronologia(g)])).OrderBy(c => ParaOrdenar(c.Nome), Alfabeto)],
+            Agrupar.Diretores => Pessoas(f => f.Direcao.Split(", ").Select(n => (n, (string?)null))),
+            Agrupar.Atores => Pessoas(f => f.Elenco.Select(a => (a.Nome, a.Foto))),
+            Agrupar.Generos => Partes(f => f.Generos.Select(g => (0d, g))),
+            Agrupar.Decadas => Partes(f => Um(f.Ano is not null, -(f.Ano ?? 0) / 10, Decada(f.Ano ?? 0))),
+            Agrupar.Anos => Partes(f => Um(f.Ano is not null, -(f.Ano ?? 0), $"{f.Ano}")),
+            Agrupar.Notas => Partes(f => Um(f.Nota > 0, -Math.Clamp(Math.Floor(f.Nota), 5, 9), f.Nota >= 9 ? "Nota 9 ou mais" : f.Nota < 6 ? "Abaixo de 6" : $"Nota {Math.Floor(f.Nota)} a {Math.Floor(f.Nota) + 1}"), g => g.OrderByDescending(f => f.Nota)),
+            Agrupar.Duracao => Partes(f => f.Duracao switch { < 60 => [], < 5400 => [(0, "Até 1h30")], < 7200 => [(1, "De 1h30 a 2h")], < 9000 => [(2, "De 2h a 2h30")], < 10800 => [(3, "De 2h30 a 3h")], _ => [(4, "Mais de 3h")] }, g => g.OrderBy(f => f.Duracao)),
+            Agrupar.Qualidade => Partes(f => Selos.Select((n, i) => ((double)i, n)).Where(x => TemSelo(f, x.n))),
+            Agrupar.Idade => Partes(f => Um(f.Classificacao != "", Numero().Match(f.Classificacao) is { Success: true } m ? int.Parse(m.Value) : 0, f.Classificacao)),
+            _ => [],
+        };
+    }
+
+    /// <summary>Os selos que interessam na hora de escolher, do mais ao menos comum.</summary>
+    public static readonly string[] Selos = ["4K", "Dolby Vision", "HDR", "Atmos", "DTS:X"];
+    const int MaximoDePessoas = 60;
+    [GeneratedRegex(@"\d{1,3}")] private static partial Regex Numero();
+    static IEnumerable<Ficha> Cronologia(IEnumerable<Ficha> l) => l.OrderBy(f => f.Ano ?? 9999).ThenBy(f => f.Nome, Alfabeto);
+    static string Decada(int ano) => ano / 10 * 10 is var d && d is >= 1930 and < 2000 ? $"Anos {d % 100}" : $"Anos {d}";
 
     /// <summary>Chegaram há pouco. Estante pequena não precisa dessa fileira.</summary>
     public static List<Ficha> Recentes(IReadOnlyCollection<Ficha> todas, DateTime agora) => todas.Count < 7 ? []

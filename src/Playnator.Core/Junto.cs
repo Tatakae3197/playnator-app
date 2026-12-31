@@ -87,6 +87,26 @@ public static class Nomes
 public sealed record Vaga(bool Ok, string Motivo, bool Espera = false, string Nome = "");
 
 /// <summary>O convite: endereço criptografado do computador e uma senha que só existe nesta sessão.</summary>
+public static class Oferta
+{
+    /// <summary>
+    /// O navegador esconde o endereço do aparelho atrás de um nome que só vale na rede dele. No 4G e no 5G com IPv6, o endereço
+    /// por onde o pedido chegou é o do próprio aparelho: com ele, os dois lados se acham direto.
+    /// </summary>
+    public static string ComEndereco(string sdp, string? ip)
+    {
+        if (!IPAddress.TryParse(ip, out var a) || a.AddressFamily != AddressFamily.InterNetworkV6 || a.IsIPv4MappedToIPv6 || IPAddress.IsLoopback(a) || a.IsIPv6LinkLocal || a.IsIPv6SiteLocal || a.IsIPv6UniqueLocal) return sdp;
+        var linhas = sdp.Replace("\r\n", "\n").Split('\n').ToList();
+        var novas = new List<string>();
+        foreach (var l in linhas)
+            if (l.StartsWith("a=candidate:") && l.Split(' ') is { Length: >= 8 } p && p[2].Equals("udp", StringComparison.OrdinalIgnoreCase) && p[4].EndsWith(".local") && p[7] == "host" && novas.Count < 4)
+                novas.Add($"a=candidate:77{novas.Count} {p[1]} udp {p[3]} {a} {p[5]} typ host");
+        if (novas.Count == 0) return sdp;
+        linhas.InsertRange(linhas.FindLastIndex(l => l.StartsWith("a=candidate:")) + 1, novas);
+        return string.Join("\r\n", linhas);
+    }
+}
+
 public static class Convite
 {
     const string Inicio = "playnator://";
@@ -180,6 +200,8 @@ public sealed class ServidorJunto : IDisposable
     public Func<PedidoVivo, (Stream Fluxo, IDisposable Fim)>? Transmitir { get; set; }
     /// <summary>Página que o navegador abre.</summary>
     public byte[] Pagina { get; set; } = [];
+    /// <summary>O caminho reserva da página: o mesmo túnel do app, para rodar dentro do navegador. Já vem compactado em gzip.</summary>
+    public Dictionary<string, byte[]> Pecas { get; } = [];
     /// <summary>Recebe a oferta do navegador e devolve a resposta da conexão direta.</summary>
     public Func<string, Task<string>>? Sinalizar { get; set; }
     /// <summary>Convite para abrir no aplicativo.</summary>
@@ -288,7 +310,7 @@ public sealed class ServidorJunto : IDisposable
 
         var rota = partes.Length < 2 ? "" : partes[1];
         // Pelo endereço público passam só a página, o pedido para entrar e o aperto de mão. O filme vai sempre pela conexão direta.
-        if ((Campo(cab, "Cdn-Loop") ?? Campo(cab, "Cf-Ray")) is not null && rota is not ("" or "vaga" or "sinal" or "convite")) { await Texto(s, "403 Forbidden", "", true); return false; }
+        if ((Campo(cab, "Cdn-Loop") ?? Campo(cab, "Cf-Ray")) is not null && rota is not ("" or "vaga" or "sinal" or "convite" or "ponte.js" or "ponte.wasm")) { await Texto(s, "403 Forbidden", "", true); return false; }
         var quem = Nomes.Limpo(Uri.UnescapeDataString(q.GetValueOrDefault("quem", "")), 60);
         if (Portaria is { } porta && rota is not ("" or "convite"))
         {
@@ -317,13 +339,17 @@ public sealed class ServidorJunto : IDisposable
                 await Cabecalho(s, "200 OK", Pagina.Length, "text/html; charset=utf-8", Protecoes);
                 await s.WriteAsync(Pagina);
                 return true;
+            case "ponte.js" or "ponte.wasm" when Pecas.TryGetValue(rota, out var peca):
+                await Cabecalho(s, "200 OK", peca.Length, rota == "ponte.js" ? "text/javascript" : "application/wasm", "Content-Encoding: gzip\r\nCache-Control: private, max-age=86400\r\nX-Content-Type-Options: nosniff\r\n");
+                await s.WriteAsync(peca);
+                return true;
             case "convite":
                 await Texto(s, "200 OK", ConviteDoApp);
                 return true;
             case "sinal" when metodo == "POST" && Sinalizar is not null:
                 var oferta = JsonSerializer.Deserialize<JsonElement>(corpo).GetProperty("sdp").GetString() ?? "";
                 string resposta;
-                try { resposta = await Sinalizar(oferta); }
+                try { resposta = await Sinalizar(Oferta.ComEndereco(oferta, Campo(cab, "Cf-Connecting-Ip"))); }
                 catch (InvalidOperationException) { await Texto(s, "400 Bad Request", "", true); return false; }
                 await Json(s, new { sdp = resposta });
                 return true;
@@ -376,10 +402,11 @@ public sealed class ServidorJunto : IDisposable
     }
 
     /// <summary>
-    /// A página só conversa com o próprio endereço e não conta a ninguém de onde veio: o endereço dela é a senha da sessão.
+    /// A página só conversa com o próprio endereço e com os servidores do túnel, e não conta a ninguém de onde veio: o endereço
+    /// dela é a senha da sessão.
     /// </summary>
     const string Protecoes = "Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nX-Robots-Tag: noindex\r\n"
-        + "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n";
+        + "Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src blob:; connect-src 'self' https://*.iroh.link wss://*.iroh.link; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n";
 
     static Task Cabecalho(NetworkStream s, string estado, long? tamanho, string tipo, string extra = "") =>
         s.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {estado}\r\nContent-Type: {tipo}\r\n{(tamanho is null ? "Connection: close" : "Content-Length: " + tamanho)}\r\n{extra}\r\n")).AsTask();

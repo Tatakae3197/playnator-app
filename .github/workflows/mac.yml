@@ -63,15 +63,30 @@ jobs:
       - run: |
           npm init -y >/dev/null; npm i puppeteer-core@24 >/dev/null 2>&1; cp tests/ligar.cjs .
           for i in $(seq 60); do gh run download $GITHUB_RUN_ID -n link 2>/dev/null && break; sleep 8; done
-          sleep $(( (${{ matrix.n }} - 1) * 45 )); node ligar.cjs "$(cat link.txt)"
-  iphone:
+          sleep $(( (${{ matrix.n }} - 1) * 45 )); RESERVA=${{ matrix.n == 3 && 1 || '' }} node ligar.cjs "$(cat link.txt)"
+  ponte:
     if: contains(github.event.head_commit.message, '[so iphone]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/ponte
+  # Safari de iPhone sem ligação direta, como no 4G: tudo pelo servidor do meio, o de verdade, pela internet.
+  iphone:
+    needs: ponte
     runs-on: macos-15
     timeout-minutes: 13
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: ponte, path: libs/ponte }
       - run: |
+          gh release view v0.40.4 -R n0-computer/dumbpipe --json assets --jq '.assets[].name'
+          gh release download v0.40.4 -R n0-computer/dumbpipe -p '*darwin*aarch64*' -D d; ls d; (cd d; for f in *.tar.gz; do tar xzf $f; done; for f in *.zip; do [ -f $f ] && unzip -qo $f; done; true)
+          D=$(find d -type f -name dumbpipe | head -1); chmod +x $D; $D listen-tcp --host 127.0.0.1:8123 > tunel.txt 2>&1 &
+          for i in $(seq 30); do sleep 1; grep -qoE '(endpoint|node)[a-z0-9]{40,}' tunel.txt && break; done
+          export RESERVA=$(grep -oE '(endpoint|node)[a-z0-9]{40,}' tunel.txt | head -1); echo "convite com ${#RESERVA} letras"
           sudo safaridriver --enable || true
           UDID=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[5-9]" | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep $UDID
           xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b >/dev/null

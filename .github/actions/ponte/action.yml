@@ -1,0 +1,22 @@
+name: Montar o caminho reserva do navegador
+description: Compila o túnel para dentro da página e guarda como artefato "ponte"
+inputs:
+  guardado: { description: 'Pode aproveitar o que outra rodada montou', default: 'true' }
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      id: pronta
+      if: inputs.guardado == 'true'
+      with: { path: libs/ponte, key: "ponte-${{ hashFiles('ponte/Cargo.*', 'ponte/src/**', 'ponte/.cargo/**', 'ponte/montar.sh') }}" }
+    - if: steps.pronta.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        rustup toolchain install 1.97.0 --profile minimal --target wasm32-unknown-unknown
+        export RUSTUP_TOOLCHAIN=1.97.0 PATH="$HOME/.cargo/bin:$PATH"
+        ./ponte/montar.sh
+    - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      if: inputs.guardado == 'true' && steps.pronta.outputs.cache-hit != 'true'
+      with: { path: libs/ponte, key: "ponte-${{ hashFiles('ponte/Cargo.*', 'ponte/src/**', 'ponte/.cargo/**', 'ponte/montar.sh') }}" }
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with: { name: ponte, path: libs/ponte, retention-days: 1, if-no-files-found: error }

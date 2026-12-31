@@ -31,6 +31,7 @@ public partial class MainWindow
         ListaColecoes.ItemsSource = Estante_.Colecoes;
         OrdemDosFilmes.ItemsSource = Ordens.Select(o => o.Nome).ToList();
         OrdemDosFilmes.SelectedIndex = Math.Max(0, Array.FindIndex(Ordens, o => o.Ordem == _config.Ordem));
+        Estante_.JuntarPor(_config.Colecoes);
         Estante_.Ocupado = () => Tocando;
         Estante_.Estado += t => EstadoBiblioteca.Text = t ?? "";
         Estante_.Recado += Avisar;
@@ -74,6 +75,7 @@ public partial class MainWindow
         Secao(SecaoContinuar, Estante_.Continuar.Count);
         Secao(SecaoRecentes, Estante_.Recentes.Count);
         Secao(SecaoColecoes, Estante_.Colecoes.Count);
+        MontarTipos();
         var f = Estante_.Filtro;
         var n = Estante_.Filmes.Count;
         TituloFilmes.Text = f.Busca != "" ? $"Resultados para \"{f.Busca}\"" : !f.Vazio ? n == 1 ? "1 filme" : $"{n} filmes" : n > 0 ? $"Todos os filmes, {n}" : "Filmes";
@@ -89,6 +91,39 @@ public partial class MainWindow
         ClarearAlto();
         if (_ficha is not null && PaginaFicha.IsVisivel() && _fichaMostrada != Marca(_ficha.Ficha)) MostrarFicha(_ficha);
     }
+
+    // ---------- Tipos de coleção ----------
+
+    static readonly Dictionary<Agrupar, string> NomesDosTipos = new()
+    {
+        [Agrupar.Sagas] = "Sagas", [Agrupar.Diretores] = "Diretores", [Agrupar.Atores] = "Atores", [Agrupar.Generos] = "Gêneros", [Agrupar.Decadas] = "Décadas", [Agrupar.Anos] = "Lançamento",
+        [Agrupar.Notas] = "Notas", [Agrupar.Duracao] = "Duração", [Agrupar.Qualidade] = "Imagem e som", [Agrupar.Idade] = "Classificação",
+    };
+    string? _tiposMontados;
+
+    void MontarTipos()
+    {
+        TodasAsColecoes.Visibility = Estante_.Colecoes.Count > 4 ? Visibility.Visible : Visibility.Hidden;
+        var chave = string.Join('|', Estante_.Tipos) + "#" + Estante_.Tipo;
+        if (chave == _tiposMontados) return;
+        _tiposMontados = chave;
+        TiposDeColecao.Children.Clear();
+        foreach (var t in Estante_.Tipos)
+        {
+            var b = new ToggleButton { Content = NomesDosTipos[t], IsChecked = t == Estante_.Tipo, Style = Aparencia.Estilo("Filtro") };
+            b.Click += (_, _) => { _tiposMontados = null; EscolherTipo(t); };
+            TiposDeColecao.Children.Add(b);
+        }
+    }
+
+    internal void EscolherTipo(Agrupar t)
+    {
+        _config.Colecoes = t;
+        _config.Salvar();
+        Estante_.JuntarPor(t);
+    }
+
+    void TodasClique(object s, RoutedEventArgs e) => ListaColecoes.Style = (Style)FindResource(TodasAsColecoes.IsChecked == true ? "Grade" : "Fileira");
 
     // ---------- Filtros e busca ----------
 
@@ -366,7 +401,7 @@ public partial class MainWindow
         _colecao = c;
         ColecaoNome.Text = c.Nome;
         var vistos = c.Filmes.Count(i => i.Ficha.Terminado);
-        ColecaoMeta.Text = $"{c.Filmes.Count} filmes\u2003{Catalogo.Duracao(c.Filmes.Sum(i => i.Ficha.Duracao))}" + (vistos > 0 ? $"\u2003{(vistos == c.Filmes.Count ? "todos vistos" : vistos == 1 ? "1 visto" : vistos + " vistos")}" : "");
+        ColecaoMeta.Text = $"{c.Detalhe}\u2003{Catalogo.Duracao(c.Filmes.Sum(i => i.Ficha.Duracao))}" + (vistos > 0 ? $"\u2003{(vistos == c.Filmes.Count ? vistos == 1 ? "visto" : "todos vistos" : vistos == 1 ? "1 visto" : vistos + " vistos")}" : "");
         ColecaoFilmes.ItemsSource = c.Filmes;
         ColecaoFundo.Limpar();
         ColecaoRolagem.ScrollToTop();
