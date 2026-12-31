@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 20
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Pegar o último instalador compilado
         shell: pwsh
         run: gh run download (gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=instalador&per_page=1" --jq '.artifacts[0].workflow_run.id') -n instalador -D saida
@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 18
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           sw_vers; sysctl -n machdep.cpu.brand_string; "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
           sudo safaridriver --enable || true
@@ -59,7 +59,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           npm init -y >/dev/null; npm i puppeteer-core@24 >/dev/null 2>&1; cp tests/ligar.cjs .
           for i in $(seq 60); do gh run download $GITHUB_RUN_ID -n link 2>/dev/null && break; sleep 8; done
@@ -70,7 +70,7 @@ jobs:
     timeout-minutes: 13
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           sudo safaridriver --enable || true
           UDID=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[5-9]" | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep $UDID
