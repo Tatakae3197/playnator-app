@@ -1,0 +1,18 @@
+name: Testar só a captura
+on: { push: { branches: ['**'], paths: ['transmissor/**', '.github/workflows/transmissor.yml'] } }
+permissions: { contents: read }
+jobs:
+  captura:
+    if: ${{ contains(github.event.head_commit.message, '[so captura]') }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download 9.1 -R GyanD/codexffmpeg -p ffmpeg-9.1-full_build-shared.zip -D $env:RUNNER_TEMP
+          Expand-Archive "$env:RUNNER_TEMP\ffmpeg-9.1-full_build-shared.zip" $env:RUNNER_TEMP
+          $ff = "$env:RUNNER_TEMP\ffmpeg-9.1-full_build-shared"
+          ./transmissor/compilar.ps1 $ff "$ff\bin\transmissor.exe"
+          ./transmissor/testar.ps1 $ff

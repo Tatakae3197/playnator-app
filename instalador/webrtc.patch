@@ -1,0 +1,250 @@
+diff --git a/include/rtc/peerconnection.hpp b/include/rtc/peerconnection.hpp
+index f7a76a1..148363b 100644
+--- a/include/rtc/peerconnection.hpp
++++ b/include/rtc/peerconnection.hpp
+@@ -80,6 +80,7 @@ public:
+ 	~PeerConnection();
+ 
+ 	void close();
++	void setPace(double bytesPerSecond); // Playnator
+ 
+ 	const Configuration *config() const;
+ 	State state() const;
+diff --git a/include/rtc/rtc.h b/include/rtc/rtc.h
+index d3f3e4d..4296816 100644
+--- a/include/rtc/rtc.h
++++ b/include/rtc/rtc.h
+@@ -580,6 +580,7 @@ typedef struct {
+ } rtcSctpSettings;
+ 
+ // Note: SCTP settings apply to newly-created PeerConnections only
++RTC_C_EXPORT int rtcSetPace(int pc, double bytesPerSecond); // Playnator
+ RTC_C_EXPORT int rtcSetSctpSettings(const rtcSctpSettings *settings);
+ 
+ // Optional global preload and cleanup
+diff --git a/src/capi.cpp b/src/capi.cpp
+index f3385b4..464994d 100644
+--- a/src/capi.cpp
++++ b/src/capi.cpp
+@@ -633,6 +633,13 @@ int rtcAddRemoteCandidate(int pc, const char *cand, const char *mid) {
+ 	});
+ }
+ 
++int rtcSetPace(int pc, double bytesPerSecond) {
++	return wrap([&] {
++		getPeerConnection(pc)->setPace(bytesPerSecond);
++		return RTC_ERR_SUCCESS;
++	});
++}
++
+ int rtcGetLocalDescription(int pc, char *buffer, int size) {
+ 	return wrap([&] {
+ 		auto peerConnection = getPeerConnection(pc);
+diff --git a/src/impl/icetransport.cpp b/src/impl/icetransport.cpp
+index 483a4eb..c83c668 100644
+--- a/src/impl/icetransport.cpp
++++ b/src/impl/icetransport.cpp
+@@ -21,6 +21,7 @@
+ #ifdef _WIN32
+ #include <winsock2.h>
+ #include <ws2tcpip.h>
++#include <windows.h>
+ #else
+ #include <arpa/inet.h>
+ #include <netdb.h>
+@@ -182,6 +183,7 @@ void IceTransport::addIceServer(IceServer server) {
+ 
+ IceTransport::~IceTransport() {
+ 	PLOG_DEBUG << "Destroying ICE transport";
++	stopPace();
+ 	mAgent.reset();
+ }
+ 
+@@ -293,7 +295,78 @@ bool IceTransport::send(message_ptr message) {
+ 	return outgoing(std::move(message));
+ }
+ 
++void IceTransport::setPace(double bytesPerSecond) {
++	mPace = bytesPerSecond;
++	std::lock_guard lock(mPaceMutex);
++	if (bytesPerSecond > 0 && !mPaceThread.joinable() && !mPaceStop)
++		mPaceThread = std::thread(&IceTransport::runPace, this);
++}
++
++void IceTransport::stopPace() {
++	{
++		std::lock_guard lock(mPaceMutex);
++		mPaceStop = true;
++	}
++	mPaceCondition.notify_all();
++	if (mPaceThread.joinable())
++		mPaceThread.join();
++}
++
++void IceTransport::runPace() {
++	using clock = std::chrono::steady_clock;
++	using seconds = std::chrono::duration<double>;
++#ifdef _WIN32
++	// The regular Windows timer wakes up every 15 ms, which would turn pacing into bursts.
++	HANDLE timer = CreateWaitableTimerExW(NULL, NULL, 2 /* HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
++#endif
++	auto next = clock::now();
++	std::unique_lock lock(mPaceMutex);
++	while (true) {
++		mPaceCondition.wait(lock, [this] { return mPaceStop || !mPaceQueue.empty(); });
++		if (mPaceStop)
++			break;
++		auto message = std::move(mPaceQueue.front());
++		mPaceQueue.pop_front();
++		lock.unlock();
++		auto now = clock::now();
++		// Late wake-ups are recovered, up to 2 ms worth of packets.
++		next = std::max(next, now - std::chrono::microseconds(2000));
++		if (next > now + std::chrono::microseconds(300)) {
++			auto wait = std::min(seconds(next - now), seconds(0.05));
++#ifdef _WIN32
++			LARGE_INTEGER due;
++			due.QuadPart = -LONGLONG(wait.count() * 1e7);
++			if (timer && SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE))
++				WaitForSingleObject(timer, 100);
++			else
++#endif
++				std::this_thread::sleep_for(wait);
++		}
++		sendNow(message);
++		next += std::chrono::duration_cast<clock::duration>(
++		    seconds(double(message->size() + 28) / std::max(1000.0, mPace.load())));
++		lock.lock();
++	}
++#ifdef _WIN32
++	if (timer)
++		CloseHandle(timer);
++#endif
++}
++
+ bool IceTransport::outgoing(message_ptr message) {
++	if (mPace <= 0)
++		return sendNow(message);
++	{
++		std::lock_guard lock(mPaceMutex);
++		if (mPaceQueue.size() > 40000)
++			return false;
++		mPaceQueue.push_back(std::move(message));
++	}
++	mPaceCondition.notify_one();
++	return true;
++}
++
++bool IceTransport::sendNow(const message_ptr &message) {
+ 	// Explicit Congestion Notification takes the least-significant 2 bits of the DS field
+ 	int ds = int(message->dscp << 2);
+ 	return juice_send_diffserv(mAgent.get(), reinterpret_cast<const char *>(message->data()),
+diff --git a/src/impl/icetransport.hpp b/src/impl/icetransport.hpp
+index 39ce112..ea9e6fc 100644
+--- a/src/impl/icetransport.hpp
++++ b/src/impl/icetransport.hpp
+@@ -37,6 +37,9 @@
+ #endif
+ 
+ #include <atomic>
++#include <condition_variable>
++#include <deque>
++#include <mutex>
+ #include <chrono>
+ #include <mutex>
+ #include <thread>
+@@ -73,7 +76,20 @@ public:
+ 
+ 	bool getSelectedCandidatePair(Candidate *local, Candidate *remote);
+ 
++	// Playnator: packets leave at this rate, retransmissions included. 0 disables pacing.
++	void setPace(double bytesPerSecond);
++
+ private:
++	std::atomic<double> mPace = 0.0;
++	std::mutex mPaceMutex;
++	std::condition_variable mPaceCondition;
++	std::deque<message_ptr> mPaceQueue;
++	std::thread mPaceThread;
++	bool mPaceStop = false;
++	void runPace();
++	void stopPace();
++	bool sendNow(const message_ptr &message);
++
+ 	bool outgoing(message_ptr message) override;
+ 
+ 	void changeGatheringState(GatheringState state);
+diff --git a/src/peerconnection.cpp b/src/peerconnection.cpp
+index 53af4b6..72a4f50 100644
+--- a/src/peerconnection.cpp
++++ b/src/peerconnection.cpp
+@@ -45,6 +45,11 @@ PeerConnection::~PeerConnection() {
+ 	}
+ }
+ 
++void PeerConnection::setPace(double bytesPerSecond) {
++	if (auto iceTransport = impl()->getIceTransport())
++		iceTransport->setPace(bytesPerSecond);
++}
++
+ void PeerConnection::close() { impl()->close(); }
+ 
+ const Configuration *PeerConnection::config() const { return &impl()->config; }
+diff --git a/deps/usrsctp/usrsctplib/netinet/sctp_output.c b/deps/usrsctp/usrsctplib/netinet/sctp_output.c
+index c24ecd2..bebb1d7 100644
+--- a/deps/usrsctp/usrsctplib/netinet/sctp_output.c
++++ b/deps/usrsctp/usrsctplib/netinet/sctp_output.c
+@@ -33,6 +33,8 @@
+  */
+ 
+ #include <netinet/sctp_os.h>
++/* O Playnator dosa o envio no próprio app; aqui sobra só um teto de segurança. */
++#define PLAYNATOR_JANELA (32u << 20)
+ #if defined(__FreeBSD__) && !defined(__Userspace__)
+ #include <sys/proc.h>
+ #endif
+@@ -8552,7 +8554,7 @@ sctp_med_chunk_output(struct sctp_inpcb *inp,
+ 			    (net->flight_size == 0)) {
+ 				(*stcb->asoc.cc_functions.sctp_cwnd_new_transmission_begins)(stcb, net);
+ 			}
+-			if (net->flight_size >= net->cwnd) {
++			if (net->flight_size >= PLAYNATOR_JANELA) {
+ 				/* skip this network, no room - can't fill */
+ 				if (SCTP_BASE_SYSCTL(sctp_logging_level) & SCTP_CWND_LOGGING_ENABLE) {
+ 					sctp_log_cwnd(stcb, net, 3,
+@@ -8618,7 +8620,7 @@ again_one_more_time:
+ 		tsns_sent = 0xa;
+ 		if (TAILQ_EMPTY(&asoc->control_send_queue) &&
+ 		    TAILQ_EMPTY(&asoc->asconf_send_queue) &&
+-		    (net->flight_size >= net->cwnd)) {
++		    (net->flight_size >= PLAYNATOR_JANELA)) {
+ 			/* Nothing on control or asconf and flight is full, we can skip
+ 			 * even in the CMT case.
+ 			 */
+@@ -9168,7 +9170,7 @@ again_one_more_time:
+ 		    (net->dest_state & SCTP_ADDR_PF)) {
+ 			goto no_data_fill;
+ 		}
+-		if (net->flight_size >= net->cwnd) {
++		if (net->flight_size >= PLAYNATOR_JANELA) {
+ 			goto no_data_fill;
+ 		}
+ 		if ((asoc->sctp_cmt_on_off > 0) &&
+@@ -9244,7 +9246,7 @@ again_one_more_time:
+ 					*reason_code = 1;
+ 					break;
+ 				}
+-				if (net->flight_size >= net->cwnd) {
++				if (net->flight_size >= PLAYNATOR_JANELA) {
+ 					/* skip this net, no room for data */
+ 					*reason_code = 2;
+ 					break;
+@@ -10302,7 +10304,7 @@ sctp_chunk_retransmission(struct sctp_inpcb *inp,
+ 			 * if no FR in progress skip destination that have
+ 			 * flight_size > cwnd.
+ 			 */
+-			if (net->flight_size >= net->cwnd) {
++			if (net->flight_size >= PLAYNATOR_JANELA) {
+ 				continue;
+ 			}
+ 		} else {

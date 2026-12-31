@@ -1,0 +1,21 @@
+<UserControl x:Class="Playnator.EscolhaDeSom" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <Style x:Key="Dica" TargetType="ToggleButton">
+      <Setter Property="Width" Value="40"/><Setter Property="Height" Value="40"/><Setter Property="Margin" Value="0,10,10,0"/><Setter Property="VerticalAlignment" Value="Top"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="ToolTip" Value="Exemplos e por que escolher"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+        <Grid Background="Transparent">
+          <Border x:Name="F" Width="26" Height="26" CornerRadius="13" BorderThickness="1.5" BorderBrush="#8A8A94">
+            <TextBlock x:Name="I" Text="i" FontWeight="Bold" FontSize="15" Foreground="{StaticResource Texto}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
+          </Border>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="F" Property="BorderBrush" Value="{StaticResource Luz}"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="F" Property="BorderBrush" Value="White"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="F" Property="Background" Value="{StaticResource Luz}"/><Setter TargetName="F" Property="BorderBrush" Value="{StaticResource Luz}"/><Setter TargetName="I" Property="Foreground" Value="#1A1206"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </UserControl.Resources>
+  <StackPanel x:Name="Lista"/>
+</UserControl>

@@ -1,0 +1,120 @@
+<Window x:Class="Playnator.JanelaAjustes" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="clr-namespace:Playnator"
+        Title="Ajustes" Width="900" Height="700" MinWidth="720" MinHeight="460" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Setter Property="Margin" Value="0,5,0,14"/><Setter Property="MaxWidth" Value="440"/><Setter Property="HorizontalAlignment" Value="Left"/><Setter Property="Width" Value="440"/></Style>
+    <Style TargetType="PasswordBox" BasedOn="{StaticResource {x:Type PasswordBox}}"><Setter Property="Margin" Value="0,5,0,14"/><Setter Property="MaxWidth" Value="440"/><Setter Property="HorizontalAlignment" Value="Left"/><Setter Property="Width" Value="440"/></Style>
+    <Style x:Key="H1" TargetType="TextBlock" BasedOn="{StaticResource TituloGrande}"><Setter Property="FontSize" Value="36"/><Setter Property="Margin" Value="0,0,0,4"/></Style>
+    <Style x:Key="H2" TargetType="TextBlock" BasedOn="{StaticResource Titulo}"><Setter Property="FontSize" Value="23"/><Setter Property="Margin" Value="0,26,0,3"/></Style>
+    <Style x:Key="P" TargetType="TextBlock" BasedOn="{StaticResource Explica}"><Setter Property="Margin" Value="0,0,0,16"/><Setter Property="MaxWidth" Value="600"/><Setter Property="HorizontalAlignment" Value="Left"/></Style>
+    <Style x:Key="Resposta" TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="{StaticResource Luz}"/><Setter Property="Margin" Value="0,10,0,0"/></Style>
+  </Window.Resources>
+  <Grid>
+  <DockPanel>
+    <Border DockPanel.Dock="Left" Width="206" BorderBrush="{StaticResource Linha}" BorderThickness="0,0,1,0">
+      <StackPanel Margin="16,20">
+        <RadioButton x:Name="AbaSom" Style="{StaticResource Aba}" GroupName="Abas" Content="Som" Checked="AbaMudou"/>
+        <RadioButton x:Name="AbaImagem" Style="{StaticResource Aba}" GroupName="Abas" Content="Imagem" Checked="AbaMudou"/>
+        <RadioButton x:Name="AbaLegendas" Style="{StaticResource Aba}" GroupName="Abas" Content="Legendas" Checked="AbaMudou"/>
+        <RadioButton x:Name="AbaEstante" Style="{StaticResource Aba}" GroupName="Abas" Content="Estante" Checked="AbaMudou"/>
+        <RadioButton x:Name="AbaJunto" Style="{StaticResource Aba}" GroupName="Abas" Content="Assistir junto" Checked="AbaMudou"/>
+        <RadioButton x:Name="AbaTeclas" Style="{StaticResource Aba}" GroupName="Abas" Content="Teclas" Checked="AbaMudou"/>
+        <RadioButton x:Name="AbaAtualizacao" Style="{StaticResource Aba}" GroupName="Abas" Content="Atualização" Checked="AbaMudou"/>
+        <RadioButton x:Name="AbaSobre" Style="{StaticResource Aba}" GroupName="Abas" Content="Sobre" Checked="AbaMudou"/>
+      </StackPanel>
+    </Border>
+    <ScrollViewer x:Name="Rolagem" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <Grid Margin="34,20,30,30">
+        <StackPanel x:Name="Som" Visibility="Collapsed">
+          <TextBlock Text="Onde você está ouvindo?" Style="{StaticResource H1}"/>
+          <TextBlock Text="A troca vale na hora, até no meio do filme. Clique no i para ver exemplos." Style="{StaticResource P}"/>
+          <Border x:Name="LugarDoSom" MaxWidth="600" HorizontalAlignment="Left"/>
+        </StackPanel>
+
+        <StackPanel x:Name="Imagem" Visibility="Collapsed">
+          <TextBlock Text="Imagem" Style="{StaticResource H1}"/>
+          <TextBlock Text="Nenhuma opção põe nitidez, contraste ou inteligência artificial no filme. Aqui você só escolhe com que cuidado ele é ajustado ao tamanho da tela." Style="{StaticResource P}"/>
+          <RadioButton x:Name="PerfilCinema" Style="{StaticResource Escolha}" GroupName="Perfil" Click="PerfilClique" Margin="-16,0,0,0">
+            <StackPanel><TextBlock Text="Cinema" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="O mais fiel. Para qualquer computador com placa de vídeo." Style="{StaticResource Explica}"/></StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="PerfilLeve" Style="{StaticResource Escolha}" GroupName="Perfil" Click="PerfilClique" Margin="-16,0,0,0">
+            <StackPanel><TextBlock Text="Leve" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="Contas mais simples, para notebook antigo ou filme que engasga." Style="{StaticResource Explica}"/></StackPanel>
+          </RadioButton>
+          <TextBlock Text="Movimento" Style="{StaticResource H2}"/>
+          <TextBlock Text="Em tela cheia, o app põe o monitor na frequência certa para o filme. Só numa tela presa em 60 Hz sobra uma tremida leve, e esta opção mistura quadros vizinhos para disfarçar." Style="{StaticResource P}"/>
+          <CheckBox x:Name="Suavizar" Content="Suavizar movimento" Click="SuavizarClique" HorizontalAlignment="Left"/>
+        </StackPanel>
+
+        <StackPanel x:Name="Legendas" Visibility="Collapsed">
+          <TextBlock Text="Legendas" Style="{StaticResource H1}"/>
+          <TextBlock Text="A legenda em português do disco vem primeiro. Sem ela, o app procura na OpenSubtitles, acerta o tempo comparando com o som e, se só achar em inglês, traduz." Style="{StaticResource P}"/>
+          <Button Content="Fonte, tamanho e cor" Style="{StaticResource Leve}" HorizontalAlignment="Left" Click="AparenciaClique"/>
+          <TextBlock Text="Conta da OpenSubtitles" Style="{StaticResource H2}"/>
+          <TextBlock Text="Conta e chave da API são grátis. Ficam só neste computador, criptografadas pelo Windows." Style="{StaticResource P}"/>
+          <TextBlock Text="Usuário, que não é o e-mail"/><TextBox x:Name="Usuario"/>
+          <TextBlock Text="Senha"/><PasswordBox x:Name="Senha"/>
+          <TextBlock Text="Chave da API"/><PasswordBox x:Name="Chave"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="Testar" Content="Testar e salvar" Style="{StaticResource Cheio}" Click="TestarClique"/>
+            <Button Content="Criar a chave no site" Style="{StaticResource Leve}" Click="SiteClique" Margin="10,0,0,0"/>
+          </StackPanel>
+          <TextBlock x:Name="Resultado" Style="{StaticResource Resposta}"/>
+          <TextBlock Text="IA de tradução" Style="{StaticResource H2}"/>
+          <TextBlock x:Name="TextoIa" Style="{StaticResource P}"/>
+          <Button x:Name="Baixar" Content="Baixar agora" Style="{StaticResource Leve}" HorizontalAlignment="Left" Click="BaixarClique"/>
+        </StackPanel>
+
+        <StackPanel x:Name="Estante_" Visibility="Collapsed">
+          <TextBlock Text="Estante" Style="{StaticResource H1}"/>
+          <TextBlock Text="Pastas onde o app procura filmes. Ele só lê: não move, não renomeia e não apaga nada." Style="{StaticResource P}"/>
+          <StackPanel x:Name="ListaDePastas" MaxWidth="600" HorizontalAlignment="Left"/>
+          <Button Content="Juntar uma pasta" Style="{StaticResource Leve}" HorizontalAlignment="Left" Click="PastaClique" Margin="0,6,0,0"/>
+          <TextBlock Text="Capas, sinopses e elenco" Style="{StaticResource H2}"/>
+          <TextBlock Text="Vêm do TMDB, em português, com uma chave grátis. Sem ela, a estante usa uma cena de cada filme como capa." Style="{StaticResource P}"/>
+          <TextBlock Text="Chave do TMDB"/><PasswordBox x:Name="ChaveTmdb"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="SalvarTmdb" Content="Testar e salvar" Style="{StaticResource Cheio}" Click="TmdbClique"/>
+            <Button Content="Criar a chave no site" Style="{StaticResource Leve}" Click="SiteTmdbClique" Margin="10,0,0,0"/>
+          </StackPanel>
+          <TextBlock x:Name="ResultadoTmdb" Style="{StaticResource Resposta}"/>
+        </StackPanel>
+
+        <StackPanel x:Name="Junto" Visibility="Collapsed">
+          <TextBlock Text="Assistir junto" Style="{StaticResource H1}"/>
+          <TextBlock Text="O filme e a tela vão direto do seu computador para o da outra pessoa, criptografados. Quem abre o link só entra depois que você deixar, e ele perde o valor quando você encerra." Style="{StaticResource P}"/>
+          <TextBlock Text="Nome que os outros veem"/><TextBox x:Name="NomeJunto" MaxLength="30" LostFocus="NomeMudou"/>
+        </StackPanel>
+
+        <StackPanel x:Name="Teclas" Visibility="Collapsed">
+          <TextBlock Text="Teclas" Style="{StaticResource H1}"/>
+          <TextBlock Text="As teclas de tocar e pausar do teclado e do fone também funcionam." Style="{StaticResource P}"/>
+          <Grid x:Name="ListaDeTeclas"><Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition/></Grid.ColumnDefinitions></Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="Atualizacao_" Visibility="Collapsed">
+          <TextBlock Text="Atualização" Style="{StaticResource H1}"/>
+          <TextBlock x:Name="TextoVersao" Style="{StaticResource P}"/>
+        </StackPanel>
+
+        <StackPanel x:Name="Sobre" Visibility="Collapsed">
+          <Border Width="84" Height="84" CornerRadius="19" HorizontalAlignment="Left" Margin="0,4,0,16" BorderBrush="{StaticResource Linha}" BorderThickness="1">
+            <Border.Background><LinearGradientBrush EndPoint="0,1"><GradientStop Color="#24232B"/><GradientStop Color="#101013" Offset="1"/></LinearGradientBrush></Border.Background>
+            <Path Data="M3,2 C3,0.6 4.5,-0.2 5.7,0.5 L22,10.3 C23.2,11 23.2,12.8 22,13.5 L5.7,23.3 C4.5,24 3,23.2 3,21.8 L3,14.4 L13.5,14.4 L13.5,9.6 L3,9.6 Z" Stretch="Uniform" Width="40" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="5,0,0,0">
+              <Path.Fill><LinearGradientBrush EndPoint="1,0"><GradientStop Color="#FFCB70"/><GradientStop Color="#F39237" Offset="1"/></LinearGradientBrush></Path.Fill>
+            </Path>
+          </Border>
+          <TextBlock x:Name="NomeEVersao" Style="{StaticResource H1}"/>
+          <TextBlock Text="Um player para ver o disco como ele é: sem filtro na imagem, sem mexer na mixagem, com legenda em português e para ver junto com quem está longe." Style="{StaticResource P}"/>
+          <WrapPanel>
+            <Button Content="O que há de novo" Style="{StaticResource Leve}" Click="NovidadesClique" Margin="0,0,10,10"/>
+            <Button Content="Licenças" Style="{StaticResource Leve}" Click="LicencasClique" Margin="0,0,10,10"/>
+            <Button Content="Relatar problema" Style="{StaticResource Leve}" Click="RelatoClique" ToolTip="Você vê tudo antes. Nada sai do seu computador sozinho" Margin="0,0,10,10"/>
+            <Button Content="Registro de problemas" Style="{StaticResource Leve}" Click="RegistroClique" ToolTip="Abre a pasta com o arquivo playnator.log. Nada sai do seu computador sozinho" Margin="0,0,10,10"/>
+          </WrapPanel>
+          <TextBlock Style="{StaticResource P}" Margin="0,14,0,0" Text="Feito sobre o mpv, o FFmpeg e outros projetos livres. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB."/>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </DockPanel>
+  <p:CartaoDeAndamento x:Name="Processo"/>
+  </Grid>
+</Window>

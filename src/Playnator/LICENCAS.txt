@@ -1,0 +1,25 @@
+O Playnator é um programa livre, sob a GPL versão 3 ou posterior. O código está em https://github.com/Tatakae3197/playnator-app.
+
+O Playnator usa o libmpv 0.42.0, do projeto mpv (https://mpv.io), distribuído sob a GPL versão 2 ou posterior.
+O código-fonte está em https://github.com/mpv-player/mpv/tree/v0.42.0.
+O libmpv inclui FFmpeg, libplacebo, libass e outras bibliotecas livres, cada uma com a própria licença.
+
+Ferramentas incluídas na pasta "ferramentas":
+- FFmpeg 9.1, GPL versão 3, https://github.com/FFmpeg/FFmpeg
+- llama.cpp b13588, licença MIT, https://github.com/ggml-org/llama.cpp
+
+Modelos baixados no primeiro uso:
+- Index-Translate 9B, licença Apache 2.0, https://huggingface.co/IndexTeam/Index-Translate-9B
+
+
+Assistir junto
+- dumbpipe 0.40.4 e iroh (n0-computer): MIT ou Apache-2.0. https://github.com/n0-computer/dumbpipe
+- cloudflared 2026.12.2 (Cloudflare): Apache-2.0. https://github.com/cloudflare/cloudflared
+- libdatachannel 0.25 (Paul-Louis Ageneau): MPL-2.0, com libjuice (MPL-2.0) e usrsctp (BSD-3-Clause). https://github.com/paullouisageneau/libdatachannel. Os dois foram alterados; as mudanças acompanham o código do Playnator em instalador/webrtc.patch
+- OpenSSL 3: Apache-2.0. https://www.openssl.org
+
+Letra dos títulos
+- Barlow Condensed (Jeremy Tribby): SIL Open Font License 1.1. https://github.com/jpt/barlow
+
+Capas, sinopses e elenco
+- Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. https://www.themoviedb.org

@@ -1,0 +1,17 @@
+# Compila tudo e roda os testes das regras em um minuto, sem Windows. Serve para achar erro de digitação barato.
+name: Checar
+on: { push: { branches: ['**'] } }
+permissions: { contents: read }
+jobs:
+  linux:
+    if: ${{ contains(github.event.head_commit.message, '[so compila]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with: { dotnet-version: 10.0.x }
+      - run: |
+          mkdir -p libs/ferramentas libs/rtc && touch libs/libmpv-2.dll
+          dotnet build src/Playnator --nologo -v q -p:SelfContained=false -p:PublishReadyToRun=false -clp:ErrorsOnly
+          dotnet test tests/Playnator.Tests --nologo -v q
