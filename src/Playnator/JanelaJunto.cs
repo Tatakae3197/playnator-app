@@ -28,12 +28,23 @@ sealed class JanelaJunto : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Aparencia.Vestir(this);
         FontSize = 15;
-        Content = _p;
+        // Com o QR code a janela cresce: em tela pequena ela rola, e nunca passa da borda de baixo.
+        MaxHeight = SystemParameters.WorkArea.Height - 16;
+        Content = new ScrollViewer { Content = _p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        SizeChanged += (_, _) => Caber();
         _relogio.Tick += (_, _) => { if (_j.Transmitindo is { } t && _estado is not null) _estado.Text = t.Resumo(); };
         _relogio.Start();
         // Fechar a janela enquanto espera na porta é desistir.
         Closed += (_, _) => { _relogio.Stop(); if (_naPorta) _j.PararJunto(); };
         Atualizar();
+    }
+
+    void Caber()
+    {
+        var h = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (h == 0 || !Win.GetWindowRect(h, out var r)) return;
+        var a = Win.AreaUtil(h);
+        if (r.B > a.B) Win.SetWindowPos(h, 0, r.L, Math.Max(a.T, a.B - r.H), 0, 0, 1 | 4 | 0x10);
     }
 
     TextBlock Texto(string t, bool apagado = false, double tamanho = 15) =>
@@ -165,7 +176,7 @@ sealed class JanelaJunto : Window
     internal void ComQr() { _qr = true; Atualizar(); }
 
     /// <summary>O link para a câmera do celular.</summary>
-    void MostrarQr(string link)
+    internal void MostrarQr(string link)
     {
         var q = CodigoQr.Criar(link);
         var n = q.GetLength(0);
@@ -184,7 +195,7 @@ sealed class JanelaJunto : Window
         var d = new System.Windows.Media.DrawingGroup();
         d.Children.Add(new System.Windows.Media.GeometryDrawing(System.Windows.Media.Brushes.White, null, new System.Windows.Media.RectangleGeometry(new Rect(0, 0, n + 8, n + 8))));
         d.Children.Add(new System.Windows.Media.GeometryDrawing(System.Windows.Media.Brushes.Black, null, pretos));
-        var i = new Image { Source = new System.Windows.Media.DrawingImage(d), Width = (n + 8) * 5, Height = (n + 8) * 5, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
+        var i = new Image { Source = new System.Windows.Media.DrawingImage(d), Width = (n + 8) * 4, Height = (n + 8) * 4, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
         System.Windows.Media.RenderOptions.SetEdgeMode(i, System.Windows.Media.EdgeMode.Aliased);
         System.Windows.Automation.AutomationProperties.SetName(i, "QR code do convite");
         Por(i);

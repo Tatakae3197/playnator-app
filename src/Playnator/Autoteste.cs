@@ -166,6 +166,13 @@ sealed partial class Autoteste(MainWindow j, string saida)
         if (relato.Texto.Contains(pasta, StringComparison.OrdinalIgnoreCase) || relato.Texto.Contains("Lagoa", StringComparison.OrdinalIgnoreCase) || relato.Texto.Contains(Environment.MachineName, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("O relato conta o que não devia.");
         relato.Close();
 
+        var convite = new JanelaJunto(j);
+        convite.Show();
+        convite.MostrarQr("https://palavra-outra-coisa-longa.trycloudflare.com/0123456789abcdef0123456789abcdef/");
+        await Task.Delay(700);
+        await Foto("43-qr");
+        convite.Close();
+
         // Mudar o nome do arquivo não pode apagar o ponto do filme.
         var antes = Do("O Longo Caminho").Ficha.Posicao;
         File.Move(Path.Combine(pasta, nomes[1]), Path.Combine(Directory.CreateDirectory(Path.Combine(pasta, "Outra pasta")).FullName, "Longo Caminho Novo.mkv"));
