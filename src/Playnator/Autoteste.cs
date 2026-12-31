@@ -72,6 +72,7 @@ sealed partial class Autoteste(MainWindow j, string saida)
         await Foto("17-fileiras");
         if (Environment.GetEnvironmentVariable("PLAYNATOR_ARTE") is not null)
         {
+            j.Rolagem.ScrollToVerticalOffset(980);
             // Todos os jeitos de juntar têm o que mostrar nesta estante.
             if (j.Estante_.Tipos.Count != Enum.GetValues<Agrupar>().Length) throw new InvalidOperationException("Faltou tipo de coleção: " + string.Join(", ", j.Estante_.Tipos));
             foreach (var t in j.Estante_.Tipos.ToArray())

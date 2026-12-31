@@ -60,7 +60,7 @@ const abertos=new Map();const dorme=x=>new Promise(r=>setTimeout(r,x));
 function falha(t,fim){dentro=tocando=false;$('med').hidden=true;fl?.parar();$('v').pause();if(document.fullscreenElement)document.exitFullscreen();$('tit').textContent=fim?'Fim da sessão':'Não deu para continuar';$('sub').textContent=t;$('sub').className=fim?'':'err';$('e').style.display='';$('j').classList.remove('v');for(const i of['ir','tes'])$(i).hidden=true;$('op').hidden=true}
 async function ligar(){
  if(reserva)try{return await pelaReserva()}catch(e){console.log('reserva',e.message);reserva=false}
- try{await direto()}catch(e){if(e.message==='sinal')throw e;console.log('direto',e.message);try{pc.close()}catch{}
+ try{await direto()}catch(e){if(e.message==='sinal')throw e;if(!temReserva)throw e;console.log('direto',e.message);try{pc.close()}catch{}
   if(!dentro)$('sub').textContent='A ligação direta não passou por esta internet. Tentando pelo caminho reserva.';await pelaReserva();reserva=true;novaVelocidade()}}
 async function direto(){
  pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]});dc=pc.createDataChannel('filme');rc=pc.createDataChannel('recados');dc.binaryType=rc.binaryType='arraybuffer';
@@ -68,14 +68,15 @@ async function direto(){
  rc.onmessage=chegou;dc.onmessage=e=>{visto+=e.data.byteLength;const t=performance.now();if(!vistoEm)setTimeout(contar,10);vistoEm=t;chegou(e)};
  // Diz a quem envia quanto chegou: é assim que ele acha a velocidade certa.
  const contar=()=>{const t=vistoEm;vistoEm=0;manda({visto,quando:t,ha:performance.now()-t})};
- const abriu=new Promise((ok,no)=>{let n=0;dc.onopen=rc.onopen=()=>++n===2&&ok();setTimeout(()=>no(new Error('tempo')),1e4);setTimeout(()=>n<2&&carregar().catch(()=>{}),2500);const eu=pc;pc.onconnectionstatechange=()=>{if(eu.connectionState==='failed'){no(new Error('falhou'));if(pc===eu)caiu()}}});
+ const abriu=new Promise((ok,no)=>{let n=0;dc.onopen=rc.onopen=()=>++n===2&&ok();setTimeout(()=>no(new Error('tempo')),temReserva?1e4:15e3);setTimeout(()=>temReserva&&n<2&&carregar().catch(()=>{}),2500);const eu=pc;pc.onconnectionstatechange=()=>{if(eu.connectionState==='failed'){no(new Error('falhou'));if(pc===eu)caiu()}}});
  await pc.setLocalDescription(await pc.createOffer());await Promise.race([new Promise(r=>{if(pc.iceGatheringState==='complete')r();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&r()}),dorme(3500)]);
  const r=await fetch(base+'sinal?passe='+passe,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sdp:pc.localDescription.sdp})});if(!r.ok)throw new Error('sinal');await pc.setRemoteDescription({type:'answer',sdp:(await r.json()).sdp});await abriu;
  const eu=pc;rc.onclose=()=>pc===eu&&caiu()}
 // ---------- Caminho reserva ----------
 // No 4G e no 5G a operadora costuma barrar a ligação direta. Aí tudo segue pelo mesmo túnel cifrado do Playnator, por um servidor
 // no meio do caminho, que não enxerga o que passa. Para o resto da página, é como se fosse a ligação direta.
-let reserva=false,peca,vezes=0;const prazo=(p,s)=>Promise.race([p,dorme(s*1e3).then(()=>{throw new Error('tempo')})]);
+// Desligado até o servidor do meio dar conta de um filme.
+const temReserva=false;let reserva=false,peca,vezes=0;const prazo=(p,s)=>Promise.race([p,dorme(s*1e3).then(()=>{throw new Error('tempo')})]);
 const carregar=()=>peca??=import(base+'ponte.js?passe='+passe+'&n='+vezes++).then(async m=>{await m.default({module_or_path:base+'ponte.wasm?passe='+passe});return m}).catch(e=>{peca=null;throw e});
 async function pelaReserva(){
  const m=await prazo(carregar(),45),bilhete=(await(await fetch(base+'convite',{cache:'no-store'})).text()).split('/')[2]||'',p=await prazo(m.Ponte.preparar(bilhete),15);
@@ -301,8 +302,8 @@ async function aoVivo(s){ses=s;const v=$('v'),j=$('j');j.classList.add('vivo');d
  if(!aprovado){$('sub').textContent='Diga o seu nome. Quem te convidou vê o pedido e deixa você entrar.';$('quem').hidden=$('bate').hidden=false;
   await new Promise(ok=>{$('bate').onclick=ok;$('nome').onkeydown=e=>{if(e.key==='Enter')ok()}});mem.por('nome',$('nome').value);$('quem').hidden=$('bate').hidden=true;$('sub').textContent='Pedindo para entrar.'}
  if(!await bater())return;$('sub').textContent='Ligando ao computador de quem te convidou.';
- let ultimo;for(let i=0;i<3;i++){try{await ligar();ultimo=null;break}catch(e){ultimo=e;try{pc.close()}catch{}if(e.message==='sinal')break;$('sub').textContent='Ainda tentando ligar os dois computadores.'}}
- if(ultimo){const e=ultimo;return falha(e.message==='sinal'?'O convite não vale mais. Peça outro link.':'Não consegui chegar até quem te convidou, nem pelo caminho reserva. Confira a internet dos dois e abra o link de novo.')}
+ let ultimo;for(let i=0;i<(temReserva?3:4);i++){try{await ligar();ultimo=null;break}catch(e){ultimo=e;try{pc.close()}catch{}if(e.message==='sinal')break;$('sub').textContent='Ainda tentando ligar os dois computadores.'}}
+ if(ultimo){const e=ultimo;return falha(e.message==='sinal'?'O convite não vale mais. Peça outro link.':temReserva?'Não consegui chegar até quem te convidou, nem pelo caminho reserva. Confira a internet dos dois e abra o link de novo.':'Não consegui ligar os dois aparelhos direto. Uma das redes está bloqueando. No celular, tente pelo Wi-Fi; no Windows, pelo Playnator.')}
  try{let s;while(!(s=await json('sessao'))){$('sub').textContent='Tudo certo. Esperando abrirem um filme.';await dorme(1500)}if(s.vivo)return await aoVivo(s);await preparar(s);$('tit').textContent=s.titulo;$('sub').textContent=s.nome+' te convidou. Cada um escolhe o seu áudio e a sua legenda; a pausa vale para todos.';$('op').hidden=$('ir').hidden=$('tes').hidden=false;
   const l=JSON.parse(mem.ler(chave(),'null'));seguir();if(l){vel=l.vel;ida=l.ida;opcoes()}else await testar()}catch(e){falha(e.message)}})();
 </script></body></html>

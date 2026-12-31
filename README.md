@@ -22,7 +22,7 @@ O Windows avisa que não reconhece o programa, porque o instalador ainda não te
 | NVIDIA | Deve funcionar, ainda sem teste em placa de verdade | Idem |
 | Intel | Deve funcionar, ainda sem teste em placa de verdade | Idem |
 | Sem placa compatível | Pelo processador, melhor até 1080p | Pelo processador, até 1080p |
-| Mac, celular e Linux | Pelo navegador, com o link de quem convida, no Wi-Fi, no 4G e no 5G | Não |
+| Mac, celular e Linux | Pelo navegador, com o link de quem convida | Não |
 
 Testou em NVIDIA ou Intel? Conte em [Issues](https://github.com/Tatakae3197/playnator-app/issues), com o modelo da placa. O botão Relatar problema, em Ajustes, Sobre, prepara o texto sem nomes de filmes, pastas ou pessoas, e você lê tudo antes de enviar.
 

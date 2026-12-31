@@ -19,7 +19,7 @@ let batidas = 0;
 let lento = 1, fim = false; const aberturas = [];
 const s = http.createServer(async (q, r) => {
   const u = new URL(q.url, 'http://x'), c = u.pathname.slice(3); let corpo = ''; for await (const x of q) corpo += x; const json = x => r.end(JSON.stringify(x));
-  if (!c) { r.setHeader('Content-Type', 'text/html'); r.setHeader('Content-Security-Policy', protecao); return r.end(pagina.replace('<script>', (process.env.RESERVA ? semDireto : ligacao) + '<script>')) }
+  if (!c) { r.setHeader('Content-Type', 'text/html'); r.setHeader('Content-Security-Policy', protecao); return r.end(pagina.replace('<script>', (process.env.RESERVA ? semDireto : ligacao) + '<script>').replace('temReserva=false', 'temReserva=' + !!process.env.RESERVA)) }
   if (c === 'vaga') { const nome = u.searchParams.get('quem'), espera = process.env.PORTA && !dentro.has(u.searchParams.get('passe')) && ++batidas < 4; if (espera) return json({ ok: false, motivo: '', espera: true, nome }); if (process.env.PORTA === 'nao') return json({ ok: false, motivo: 'Quem convidou não deixou entrar.' }); dentro.add(u.searchParams.get('passe')); return json({ ok: true, motivo: '', nome }) }
   if (!dentro.has(u.searchParams.get('passe')) && ['sinal', 'sessao', 'andamento', 'pedido', 'legenda', 'teste'].includes(c)) { r.statusCode = 403; return r.end() }
   if (c === 'convite') return r.end('playnator://' + process.env.RESERVA + '/a');

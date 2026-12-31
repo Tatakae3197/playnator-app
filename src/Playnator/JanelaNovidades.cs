@@ -11,8 +11,8 @@ sealed class JanelaNovidades : Window
 
     static readonly (string Icone, string Titulo, string Texto)[] Lista =
     [
-        ("\uE8EA", "Celular no 4G e no 5G", "O link do assistir junto abre no iPhone e no Android também fora do Wi-Fi. Se a operadora barrar a ligação direta, a página acha outro caminho sozinha."),
         ("\uE8F1", "Coleções do seu jeito", "A estante junta os filmes por saga, diretor, ator, gênero, década, lançamento, nota, duração, imagem e som e classificação."),
+        ("\uE7F4", "Transmissão sem quedas", "Filme de 24 quadros transmitido em 120 não derruba mais quem assiste pelo navegador."),
         ("\uE716", "Você decide quem entra", "Quem abre o seu link pede para entrar, e um aviso aparece no canto da tela. Sem o seu sim, ninguém vê nada."),
         ("\uE9D9", "Por que travou", "No botão Assistir junto, o app procura o motivo e diz o que fazer: a sua internet, a do outro, o disco ou a placa de vídeo."),
         ("\uED14", "QR code no convite", "Aponte a câmera do celular e o filme abre no navegador, sem mandar link."),

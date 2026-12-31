@@ -9,17 +9,8 @@ permissions: { contents: read }
 # Quem compila não baixa nada além de peças com impressão digital conferida; quem testa usa programas de terceiros, mas não
 # tem como mexer no instalador. A chave de assinatura não passa por aqui: ela nem existe no GitHub.
 jobs:
-  # O caminho reserva do navegador: o mesmo túnel do app, montado do código, para rodar dentro da página.
-  ponte:
-    if: ${{ !contains(github.event.head_commit.message, '[so compila]') && !contains(github.event.head_commit.message, '[so mac]') && !contains(github.event.head_commit.message, '[so linux]') && !contains(github.event.head_commit.message, '[so iphone]') && !contains(github.event.head_commit.message, '[so captura]') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/ponte
-        with: { guardado: "${{ github.event_name != 'workflow_dispatch' }}" }
   compilar:
-    needs: ponte
+    if: ${{ !contains(github.event.head_commit.message, '[so compila]') && !contains(github.event.head_commit.message, '[so mac]') && !contains(github.event.head_commit.message, '[so linux]') && !contains(github.event.head_commit.message, '[so iphone]') && !contains(github.event.head_commit.message, '[so captura]') }}
     runs-on: windows-latest
     timeout-minutes: 50
     outputs: { soma: "${{ steps.soma.outputs.soma }}" }
@@ -29,8 +20,6 @@ jobs:
       MPV_SHA256: b99e0d183024ae479d1b36a93fa262c0297dfb025b99715b98da377ffb6c2913
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with: { name: ponte, path: libs/ponte }
       - name: Baixar o libmpv na versão fixada
         shell: pwsh
         run: |
@@ -71,7 +60,8 @@ jobs:
         run: '"soma=$((Get-FileHash (Get-Item saida\*-instalador.exe)).Hash)" >> $env:GITHUB_OUTPUT'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: instalador, path: saida/*-instalador.exe, retention-days: 1 }
-  testar:
+  # Os três ao mesmo tempo, cada um numa máquina limpa.
+  tocar:
     needs: compilar
     runs-on: windows-latest
     timeout-minutes: 90
@@ -88,20 +78,8 @@ jobs:
         shell: pwsh
         run: |
           Start-Process (Get-Item saida\*-instalador.exe) -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
-          if ($env:RECADO -match '\[so vivo\]') { exit 0 }
           $filme = (Get-Item tests\media\A*.mkv).FullName
           ./instalador/testar.ps1 "$env:LOCALAPPDATA\Programs\Playnator\Playnator.exe" $filme "$env:RUNNER_TEMP\teste"
-      - name: Transmitir a tela, com dois Playnators e um navegador
-        shell: pwsh
-        if: "!contains(env.RECADO, '[so visual]')"
-        run: ./instalador/testar-vivo.ps1 "$env:LOCALAPPDATA\Programs\Playnator\Playnator.exe" "$env:RUNNER_TEMP\vivo"
-      - name: Assistir junto, com dois Playnators e um navegador
-        if: "!contains(env.RECADO, '[so visual]')"
-        shell: pwsh
-        run: |
-          if ($env:RECADO -match '\[so vivo\]') { exit 0 }
-          $filme = (Get-Item tests\media\Night*.mkv).FullName
-          ./instalador/testar-junto.ps1 "$env:LOCALAPPDATA\Programs\Playnator\Playnator.exe" $filme "$env:RUNNER_TEMP\junto"
       - name: Traduzir uma legenda em inglês, com a IA de verdade
         if: inputs.testar_ia
         shell: pwsh
@@ -110,6 +88,45 @@ jobs:
           $m = New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Playnator\modelos"
           curl.exe -sSL --fail --retry 3 -o "$m\Index-Translate-9B.Q4_K_M.gguf" https://huggingface.co/IndexTeam/Index-Translate-9B-GGUF/resolve/main/Index-Translate-9B.Q4_K_M.gguf
           ./instalador/testar.ps1 "$env:LOCALAPPDATA\Programs\Playnator\Playnator.exe" (Get-Item "$env:RUNNER_TEMP\Night*.mkv").FullName "$env:RUNNER_TEMP\teste2" -Modo '--autoteste-legendas' -Limite 1700
+  transmitir:
+    needs: compilar
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RECADO: ${{ github.event.head_commit.message }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: instalador, path: saida }
+      - name: Transmitir a tela, com dois Playnators e um navegador
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item saida\*-instalador.exe) -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          ./instalador/testar-vivo.ps1 "$env:LOCALAPPDATA\Programs\Playnator\Playnator.exe" "$env:RUNNER_TEMP\vivo"
+  junto:
+    needs: compilar
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RECADO: ${{ github.event.head_commit.message }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: instalador, path: saida }
+      - name: Assistir junto, com dois Playnators e um navegador
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item saida\*-instalador.exe) -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          $filme = (Get-Item tests\media\Night*.mkv).FullName
+          ./instalador/testar-junto.ps1 "$env:LOCALAPPDATA\Programs\Playnator\Playnator.exe" $filme "$env:RUNNER_TEMP\junto"
+  # Só fica verde se os três passaram; é este que a publicação confere.
+  testar:
+    needs: [tocar, transmitir, junto]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Tudo passou."
   atestar:
     needs: [compilar, testar]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

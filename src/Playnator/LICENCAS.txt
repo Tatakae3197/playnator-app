@@ -14,7 +14,6 @@ Modelos baixados no primeiro uso:
 
 Assistir junto
 - dumbpipe 0.40.4 e iroh (n0-computer): MIT ou Apache-2.0. https://github.com/n0-computer/dumbpipe
-- O mesmo iroh vai dentro da página do convite, com as bibliotecas Rust dele (MIT, Apache-2.0, ISC e BSD). O código está na pasta ponte
 - cloudflared 2026.12.2 (Cloudflare): Apache-2.0. https://github.com/cloudflare/cloudflared
 - libdatachannel 0.25 (Paul-Louis Ageneau): MPL-2.0, com libjuice (MPL-2.0) e usrsctp (BSD-3-Clause). https://github.com/paullouisageneau/libdatachannel. Os dois foram alterados; as mudanças acompanham o código do Playnator em instalador/webrtc.patch
 - OpenSSL 3: Apache-2.0. https://www.openssl.org
