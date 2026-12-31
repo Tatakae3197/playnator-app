@@ -1,9 +1,0 @@
-# Avisa quando uma peça usada na compilação tiver versão nova ou falha conhecida.
-version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule: { interval: monthly }
-  - package-ecosystem: nuget
-    directory: /
-    schedule: { interval: monthly }
