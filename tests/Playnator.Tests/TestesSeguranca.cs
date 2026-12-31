@@ -42,7 +42,7 @@ public class SegurancaTestes
         for (var i = 0; i < 200; i++) { var lixo = new byte[r.Next(1, 9000)]; r.NextBytes(lixo); await Cru(s.Porta, lixo, 5); }
         using var http = new HttpClient();
         Assert.Equal("FILME", await http.GetStringAsync($"http://127.0.0.1:{s.Porta}/{s.Senha}/filme/1"));
-        File.Delete(c);
+        Temporario.Apagar(c);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class SegurancaTestes
         Com(0x1A, 0x45, 0xDF, 0xA3, 0x40, 0x41); Assert.False(Integridade.NaoEVideo(c)); // mkv
         Com([0, 0, 0, 0x20, .. "ftypisom"u8]); Assert.False(Integridade.NaoEVideo(c)); // mp4
         Com([.. "RIFF"u8, 0x24, 0x10, 0, 0, .. "AVI LIST"u8]); Assert.False(Integridade.NaoEVideo(c));
-        File.Delete(c);
+        Temporario.Apagar(c);
         foreach (var f in Directory.EnumerateFiles(Media(), "*.m*")) Assert.False(Integridade.NaoEVideo(f));
     }
 
@@ -100,6 +100,6 @@ public class SegurancaTestes
         using (var f = Atualizador.Travar(c, m)) Assert.NotNull(f);
         File.WriteAllBytes(c, [1, 2, 4]);
         Assert.Null(Atualizador.Travar(c, m));
-        File.Delete(c);
+        Temporario.Apagar(c);
     }
 }

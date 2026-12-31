@@ -38,7 +38,7 @@ public class DiscoTestes
     public void MedeODisco()
     {
         var (c, _) = Arquivo(80);
-        try { Assert.True(Disco.Velocidade(c) > 5); } finally { File.Delete(c); }
+        try { Assert.True(Disco.Velocidade(c) > 5); } finally { Temporario.Apagar(c); }
     }
 
     static Sessao S => new(Sessao.Atual, "a", "Ana", 1, "t", 1, 100, 1080, 0, false, 0);
@@ -66,7 +66,7 @@ public class DiscoTestes
         s.Lugares = 2;
         await De("Caio").Pedir(new("Caio", "saiu", 0), default);
         Assert.True((await De("Davi").Bater(default))!.Ok);
-        File.Delete(c);
+        Temporario.Apagar(c);
     }
 
     [Fact]
@@ -82,6 +82,6 @@ public class DiscoTestes
         // 25 MB no total, a 8 MB por segundo, com meio segundo de folga no começo.
         Assert.InRange(t.Elapsed.TotalSeconds, 2.2, 4.5);
         Assert.True(dois.All(x => x.AsSpan().SequenceEqual(dados)));
-        File.Delete(c);
+        Temporario.Apagar(c);
     }
 }

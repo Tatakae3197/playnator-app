@@ -16,7 +16,7 @@ public class CopiasTestes
     [Fact]
     public void MedeOQueFalta()
     {
-        double De(Func<int, bool> cheio) { var c = Arquivo(2000, cheio); try { return Integridade.Vazio(c); } finally { File.Delete(c); } }
+        double De(Func<int, bool> cheio) { var c = Arquivo(2000, cheio); try { return Integridade.Vazio(c); } finally { Temporario.Apagar(c); } }
         Assert.Equal(0.0, De(_ => true));
         Assert.InRange(De(i => i < 20), 0.95, 1);
         Assert.InRange(De(i => i < 1500), 0.2, 0.3);

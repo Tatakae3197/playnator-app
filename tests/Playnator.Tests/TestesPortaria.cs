@@ -45,7 +45,7 @@ public class PortariaTestes
         Assert.Empty(porta.Esperando);
         Assert.Equal("Ana", (await c.Sessao(default))!.Nome);
         Assert.Equal("FILME", await Http.GetStringAsync(c.Endereco(S, Qualidades.Original, 0)));
-        File.Delete(f);
+        Temporario.Apagar(f);
     }
 
     /// <summary>Quem foi aprovado como Bia não consegue pausar nem falar como se fosse outra pessoa.</summary>
