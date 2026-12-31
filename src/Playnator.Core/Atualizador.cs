@@ -17,7 +17,7 @@ public sealed record NovaVersao(Manifesto Manifesto, string Endereco, string Not
 /// </summary>
 public sealed class Atualizador(HttpClient http, string? chaveDeLeitura, string? chavePublica = null)
 {
-    /// <summary>Par da chave privada guardada no segredo PLAYNATOR_SIGNING_PRIVATE_KEY.</summary>
+    /// <summary>Par da chave privada, que fica fora do GitHub.</summary>
     const string ChavePublica = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEI9w0AzTS3RbKO8oOURVhA5YyCYlbp+3FUpJcnpfX6wnUXhsdkbxqe7frGpfqm4TlLh6BGcG4ts4SkxuiLjLysA==";
     public const string Repositorio = "Tatakae3197/playnator-app";
     const string Releases = "https://api.github.com/repos/" + Repositorio + "/releases/latest";

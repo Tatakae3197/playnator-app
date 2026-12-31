@@ -1,0 +1,34 @@
+name: Publicar versão assinada
+# A assinatura é feita fora do GitHub, e só o resultado entra aqui. Quem tomasse a conta conseguiria mexer nesta página,
+# mas não assinar: o app recusa qualquer atualização sem a assinatura certa.
+on: { push: { branches: [main], paths: ['lancamento/latest.json.sig'] } }
+permissions: { contents: write, actions: read }
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Conferir a assinatura e publicar
+        shell: pwsh
+        run: |
+          $bytes = [IO.File]::ReadAllBytes("$pwd/lancamento/latest.json")
+          $m = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+          $pub = (Select-String -Path src/Playnator.Core/Atualizador.cs -Pattern 'ChavePublica = "([^"]+)"').Matches[0].Groups[1].Value
+          $k = [Security.Cryptography.ECDsa]::Create(); $lidos = 0; $k.ImportSubjectPublicKeyInfo([Convert]::FromBase64String($pub), [ref]$lidos)
+          $sig = [Convert]::FromBase64String((Get-Content lancamento/latest.json.sig -Raw).Trim())
+          if (-not $k.VerifyData($bytes, $sig, [Security.Cryptography.HashAlgorithmName]::SHA256)) { throw 'A assinatura não confere.' }
+          # O instalador tem de ser o de uma rodada desta main que passou nos testes.
+          $rodada = [long](Get-Content lancamento/rodada.txt -Raw).Trim()
+          $r = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$rodada" | ConvertFrom-Json
+          if ($r.head_branch -ne 'main' -or $r.event -ne 'workflow_dispatch' -or $r.path -ne '.github/workflows/compilar.yml' -or $r.head_repository.full_name -ne $env:GITHUB_REPOSITORY) { throw 'Essa rodada não serve para publicar.' }
+          if ((gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$rodada/jobs" --jq '.jobs[]|select(.name=="testar")|.conclusion') -ne 'success') { throw 'Os testes dessa rodada não passaram.' }
+          gh run download $rodada -n instalador -D saida; if ($LASTEXITCODE) { throw 'O instalador não veio.' }
+          $exe = Get-Item "saida/$($m.arquivo)"
+          if ($exe.Length -ne $m.tamanho -or (Get-FileHash $exe).Hash.ToLower() -ne $m.sha256) { throw 'O instalador não é o que foi assinado.' }
+          gh release view "v$($m.versao)" *> $null
+          if ($LASTEXITCODE -eq 0) { throw "A versão $($m.versao) já foi publicada." }
+          "$(Get-Content lancamento/notas.md -Raw)`n`nSHA-256 do instalador: ``$($m.sha256)``" | Set-Content notas.md
+          gh release create "v$($m.versao)" $exe.FullName lancamento/latest.json lancamento/latest.json.sig --target $r.head_sha --title "Playnator $($m.versao)" --notes-file notas.md
+          if ($LASTEXITCODE) { exit 1 }

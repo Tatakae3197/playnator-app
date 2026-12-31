@@ -45,7 +45,7 @@ O app mede a leitura do disco de cada filme. Em HD lento ou pendrive, ele lê ma
 
 ## Segurança
 
-- O app só instala atualização com a assinatura do projeto, conferida ao baixar e de novo ao instalar.
+- O app só instala atualização com a assinatura do projeto, conferida ao baixar e de novo ao instalar. A chave que assina não fica no GitHub: nem quem tomasse a conta do projeto conseguiria mandar uma atualização falsa.
 - Ter o link não basta: quem convidou aprova cada pessoa antes de ela ver qualquer coisa, até o nome do filme.
 - O convite do assistir junto é uma senha de 128 bits que vale só para aquela sessão. Encerrou, o link morre. Quem convida mostra apenas o filme aberto ou a tela escolhida; não há como pedir outro arquivo.
 - Um link que chega de fora só entra na sessão depois que você confirma.
@@ -66,7 +66,7 @@ O Playnator não traz nem procura filmes. Use com o que é seu e respeite os dir
 - `transmissor`: captura e codificação da tela, em C++.
 - `instalador`: ferramentas usadas, instalador e autoteste.
 
-Cada envio compila, instala e testa no Windows pelo GitHub Actions. O commit pode pedir só uma parte com `[so compila]` ou `[so visual]`. Para lançar uma versão, suba o número em `Directory.Build.props` e dispare o workflow "Compilar e lançar versão".
+Cada envio compila, instala e testa no Windows pelo GitHub Actions. O commit pode pedir só uma parte com `[so compila]` ou `[so visual]`. Para lançar uma versão, suba o número em `Directory.Build.props`, dispare o workflow "Compilar e testar" e assine fora do GitHub o `latest.json` do instalador que saiu dele. Os três arquivos em `lancamento` fazem o resto.
 
 ## Licença
 
