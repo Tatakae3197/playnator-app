@@ -4,7 +4,10 @@ const { spawn, execSync } = require('child_process'), [, , udid] = process.argv,
   const url = await require('./falso.cjs')(8123), pc = async () => JSON.stringify(await (await fetch(url + 'pedidos')).json());
   const d = spawn('safaridriver', ['-p', '4455'], { stdio: 'inherit' }); for (let i = 0; i < 40; i++) { await dorme(1000); if (await fetch('http://127.0.0.1:4455/status').then(() => true, () => false)) break }
   const w = async (m, c, b) => { const r = await (await fetch('http://127.0.0.1:4455' + c, { method: m, body: b && JSON.stringify(b) })).json(); if (r.value?.error) throw new Error(JSON.stringify(r.value).slice(0, 300)); return r.value };
-  const s = '/session/' + (await w('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': udid } } })).sessionId;
+  // O Safari do simulador às vezes demora mais do que o tempo que o safaridriver espera.
+  execSync(`xcrun simctl openurl ${udid} http://127.0.0.1:4455/status`); await dorme(15000);
+  const abre = async (vez = 1) => { try { return await w('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': udid } } }) } catch (x) { console.log('sessão', vez, x.message.slice(0, 160)); if (vez > 3) throw x; await dorme(5000); return abre(vez + 1) } };
+  const s = '/session/' + (await abre()).sessionId;
   const js = x => w('POST', s + '/execute/sync', { script: x, args: [] }); let n = 0; const foto = x => execSync(`xcrun simctl io ${udid} screenshot i${++n}-${x}.png`, { stdio: 'ignore' });
   const e = () => js(`const v=document.getElementById('v');return JSON.stringify({t:+v.currentTime.toFixed(2),alvo:and&&+alvo().toFixed(2),host:and&&and.pausado?'parado':'tocando',video:v.paused?'parado':'tocando',car:carregando,classe:document.getElementById('j').className,tam:v.videoWidth+'x'+v.videoHeight,nativo:!!v.webkitDisplayingFullscreen,tela:[innerWidth,innerHeight],modo:videoOk,som,erro:v.error&&v.error.message,av:document.getElementById('av').textContent})`);
   const toca = async c => { await js(`mostra();return 1`); await dorme(250); const [x, y] = JSON.parse(await js(`const r=document.querySelector('${c}').getBoundingClientRect();return JSON.stringify([Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)])`));
@@ -23,7 +26,7 @@ const { spawn, execSync } = require('child_process'), [, , udid] = process.argv,
     await js(`document.getElementById('v').pause();return 1`); for (let i = 0; i < 4; i++) { await dorme(1000); console.log('pausa nele', await e()) }
     await js(`document.getElementById('v').play();return 1`); for (let i = 0; i < 4; i++) { await dorme(1000); console.log('play nele', await e()) }
     await js(`document.getElementById('v').webkitExitFullscreen();return 1`); await dorme(3000); console.log('fechou', await e()); foto('fim');
-    console.log('PC', await pc()); console.log('erros eventos', await js('return JSON.stringify(ev)')); console.log('erros', await js('return JSON.stringify(erros)'));
+    console.log('PC', await pc()); console.log('caminho', await js(`return 'reserva '+reserva+', '+vel.toFixed(1)+' Mbps, ida '+(ida*1e3).toFixed(0)+' ms'`)); console.log('erros eventos', await js('return JSON.stringify(ev)')); console.log('erros', await js('return JSON.stringify(erros)'));
   } catch (x) { console.log('FALHOU', x.message); foto('erro') } finally { await w('DELETE', s).catch(() => { }); d.kill() }
   process.exit(0);
 })().catch(x => { console.log('FALHOU', x.stack); process.exit(1) });

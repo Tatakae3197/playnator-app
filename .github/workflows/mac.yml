@@ -75,7 +75,7 @@ jobs:
   iphone:
     needs: ponte
     runs-on: macos-15
-    timeout-minutes: 13
+    timeout-minutes: 22
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -90,5 +90,5 @@ jobs:
           sudo safaridriver --enable || true
           UDID=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[5-9]" | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep $UDID
           xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b >/dev/null
-          perl -e 'alarm 200; exec @ARGV' node tests/iphone.cjs $UDID || true
+          perl -e 'alarm 540; exec @ARGV' node tests/iphone.cjs $UDID || true
           for f in i*.png; do sips -Z 1000 -s format jpeg $f --out m-$f.jpg >/dev/null && echo "FOTO m-$f.jpg" && base64 -b 4000 -i m-$f.jpg | sed 's/^/B64 /'; done
