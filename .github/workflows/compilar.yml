@@ -10,7 +10,7 @@ permissions: { contents: read }
 # tem como mexer no instalador. A chave de assinatura não passa por aqui: ela nem existe no GitHub.
 jobs:
   compilar:
-    if: ${{ !contains(github.event.head_commit.message, '[so compila]') && !contains(github.event.head_commit.message, '[so mac]') && !contains(github.event.head_commit.message, '[so linux]') && !contains(github.event.head_commit.message, '[so iphone]') && !contains(github.event.head_commit.message, '[so captura]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[so compila]') && !contains(github.event.head_commit.message, '[so rele]') && !contains(github.event.head_commit.message, '[so mac]') && !contains(github.event.head_commit.message, '[so linux]') && !contains(github.event.head_commit.message, '[so iphone]') && !contains(github.event.head_commit.message, '[so captura]') }}
     runs-on: windows-latest
     timeout-minutes: 50
     outputs: { soma: "${{ steps.soma.outputs.soma }}" }

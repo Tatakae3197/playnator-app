@@ -65,7 +65,7 @@ jobs:
           for i in $(seq 60); do gh run download $GITHUB_RUN_ID -n link 2>/dev/null && break; sleep 8; done
           sleep $(( (${{ matrix.n }} - 1) * 45 )); RESERVA=${{ matrix.n == 3 && 1 || '' }} node ligar.cjs "$(cat link.txt)"
   ponte:
-    if: contains(github.event.head_commit.message, '[so iphone]')
+    if: contains(github.event.head_commit.message, '[so iphone]') || contains(github.event.head_commit.message, '[so rele]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -73,6 +73,7 @@ jobs:
       - uses: ./.github/actions/ponte
   # Safari de iPhone sem ligação direta, como no 4G: tudo pelo servidor do meio, o de verdade, pela internet.
   iphone:
+    if: contains(github.event.head_commit.message, '[so iphone]')
     needs: ponte
     runs-on: macos-15
     timeout-minutes: 22
@@ -92,3 +93,24 @@ jobs:
           xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b >/dev/null
           perl -e 'alarm 540; exec @ARGV' node tests/iphone.cjs $UDID || true
           for f in i*.png; do sips -Z 1000 -s format jpeg $f --out m-$f.jpg >/dev/null && echo "FOTO m-$f.jpg" && base64 -b 4000 -i m-$f.jpg | sed 's/^/B64 /'; done
+  # Quanto o servidor do meio aguenta.
+  rele:
+    needs: ponte
+    if: contains(github.event.head_commit.message, '[so rele]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: ponte, path: libs/ponte }
+      - run: |
+          npm init -y >/dev/null; npm i puppeteer-core@24 >/dev/null 2>&1
+          gh release download v0.40.4 -R n0-computer/dumbpipe -p '*linux-x86_64*' -D d; (cd d; tar xzf *.tar.gz)
+          D=$(find d -type f -name dumbpipe | head -1)
+          RUST_LOG=info,iroh::socket::transports::relay=debug,iroh_relay=debug $D listen-tcp --host 127.0.0.1:8123 > tunel.txt 2> registro.txt &
+          for i in $(seq 30); do sleep 1; grep -qhoE '(endpoint|node)[a-z0-9]{40,}' tunel.txt registro.txt && break; done
+          export RESERVA=$(grep -hoE '(endpoint|node)[a-z0-9]{40,}' tunel.txt registro.txt | head -1)
+          timeout 400 node tests/rele.cjs || true
+          sed 's/\x1b\[[0-9;]*m//g' registro.txt | grep -iE 'limit|drop|congest|full|warn|error' | cut -c1-260 | sort | uniq -c | sort -rn | head -40
+          grep -ohE 'https://[a-z0-9.-]+relay[a-z0-9.-]+' registro.txt | sort | uniq -c
