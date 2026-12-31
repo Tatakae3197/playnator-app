@@ -21,7 +21,7 @@ public static class Log
     {
         // O registro anterior fica guardado, para um problema de ontem não sumir hoje.
         try { if (File.Exists(Caminho) && new FileInfo(Caminho).Length > 1_000_000) File.Move(Caminho, Caminho + ".antes", true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        Escrever("---- Playnator " + typeof(Log).Assembly.GetName().Version);
+        Escrever("---- Playnator " + typeof(Log).Assembly.GetName().Version!.ToString(3));
     }
 
     /// <summary>Um programa pode repetir o mesmo erro milhares de vezes.</summary>

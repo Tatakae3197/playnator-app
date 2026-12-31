@@ -36,7 +36,7 @@ public static class Integridade
         if (NaNuvem(caminho)) return 0;
         using var a = File.OpenHandle(caminho, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.RandomAccess);
         var tamanho = RandomAccess.GetLength(a);
-        if (tamanho < 200 * Bloco) return 0;
+        if (tamanho < 64 * Bloco) return 0;
         var primeira = Medir(64);
         // Só gasta mais leituras com quem já parece ter falhas.
         return primeira == 0 ? 0 : Medir(400);
