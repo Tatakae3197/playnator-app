@@ -68,7 +68,6 @@ public partial class MainWindow : Window
         Drop += (_, e) => { if (Solto(e) is { } f) { if (EhLegenda(f)) UsarLegendaDoArquivo(f); else Abrir(f); } };
         Closing += (_, _) => Encerrar();
         _legendas.Estado += t => Dispatcher.BeginInvoke(() => { EstadoLegenda = t; _controles.MostrarEstado(t); if (Tocando || t is null) _controles.MostrarProcesso(t); });
-        _controles.Processo.Cancelou += () => { _legendas.Parar(); _controles.MostrarRecado("Legenda cancelada. Ela pode ser procurada de novo no botão de legenda", 4); };
         _legendas.Recado += t => Dispatcher.BeginInvoke(() => { if (Tocando) _controles.MostrarRecado(t, 5); });
         _legendas.Pronta += (c, o) => Dispatcher.BeginInvoke(() => UsarLegenda(c, o));
         _relogioTecnico.Tick += (_, _) => AtualizarTecnico();
@@ -83,6 +82,7 @@ public partial class MainWindow : Window
     void LigarControles()
     {
         var c = _controles;
+        c.Processo.Cancelou += () => { _legendas.Parar(); c.MostrarRecado("Legenda cancelada. Ela pode ser procurada de novo no botão de legenda", 4); };
         c.Tocar.Click += (_, _) => Pausar();
         c.Voltar.Click += (_, _) => Pular(-10);
         c.Avancar.Click += (_, _) => Pular(10);
